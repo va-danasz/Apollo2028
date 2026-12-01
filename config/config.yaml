@@ -1,0 +1,3 @@
+# Used only when no export file is given on the command line.
+# Path is relative to the project root.
+fallback_export_path: data/sample_output_9player.json

@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+.idea
+
+# Real game exports must stay local
+data/*
+!data/.gitkeep
+
+CLAUDE.md

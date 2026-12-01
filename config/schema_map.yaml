@@ -1,0 +1,13 @@
+# Where to find things in the session export.
+# Paths are dot-separated keys, relative to the JSON root (list_path)
+# or to one team entry (name_paths, id_paths).
+# For name_paths / id_paths the first non-empty value wins; later entries are fallbacks.
+
+teams:
+  list_path: players_data
+  name_paths:
+    - player_name
+    - player_metadata.player_info.player_name
+  id_paths:
+    - player_id
+    - player_metadata.player_info.player_id
