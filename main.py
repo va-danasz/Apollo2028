@@ -17,6 +17,11 @@ def parse_args() -> argparse.Namespace:
         help="Path to the session export JSON, relative to the current directory. "
              "Defaults to 'fallback_export_path' in config/config.yaml.",
     )
+    parser.add_argument(
+        "-w", "--warnings",
+        action="store_true",
+        help="List every data warning, one per line (by default only their count is shown).",
+    )
     return parser.parse_args()
 
 
@@ -38,11 +43,22 @@ def main():
         sys.exit(1)
 
     raw = load_export(export_path)
-    teams = extract_teams(raw, schema_map["teams"])
+    teams, warnings = extract_teams(raw, schema_map["teams"])
 
-    print(f"Teams ({len(teams)}):")
-    for i, team in enumerate(teams, 1):
-        print(f"- {i}. {team.name}")
+    hint = "" if args.warnings or not warnings else " (run with --warnings to list them)"
+    print(f"Warnings found: {len(warnings)}{hint}")
+    if args.warnings:
+        for warning in warnings:
+            print(f"  WARNING [{warning.code}] {warning}")
+    print()
+
+    for team in teams:
+        actions = team.actions
+        span = f", first: day {actions[0].purchase_day}, last: day {actions[-1].purchase_day}" if actions else ""
+        print(f"{team.name} ({len(actions)} actions{span}, end_reason: {team.end_reason})")
+        for action in actions:
+            print(f"  day {action.purchase_day:>3}  {action.action_type}")
+        print()
 
 
 if __name__ == "__main__":

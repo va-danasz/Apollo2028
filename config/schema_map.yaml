@@ -1,6 +1,6 @@
 # Where to find things in the session export.
 # Paths are dot-separated keys, relative to the JSON root (list_path)
-# or to one team entry (name_paths, id_paths).
+# or to one team entry (everything else in the 'teams' section).
 # For name_paths / id_paths the first non-empty value wins; later entries are fallbacks.
 
 teams:
@@ -11,3 +11,13 @@ teams:
   id_paths:
     - player_id
     - player_metadata.player_info.player_id
+  end_reason_path: simulation_metadata.end_reason
+  is_completed_path: simulation_metadata.is_completed
+
+  # actions_path points to a dict: action type -> list of action entries.
+  # action_fields maps our Action fields to keys inside one action entry.
+  actions_path: final_metrics.actions_taken
+  action_fields:
+    purchase_day: purchase_day
+    activation_day: activation_day
+    pending_id: pending_id
