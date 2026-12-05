@@ -1,2 +1,11 @@
-pydantic>=2
-pyyaml>=6
+# To upgrade: change a version, reinstall, run the program, commit.
+
+# Used directly by the program
+pydantic==2.14.4
+PyYAML==6.0.4
+
+# Pulled in by pydantic
+pydantic_core==2.50.5
+annotated-types==0.8.0
+typing-inspection==0.4.5
+typing_extensions==4.16.0

@@ -2,15 +2,17 @@
 Generates a summary of the teams' actions based on the Apollo 2028 Healthcare Simulation Game
 
 ## Installation
+Requires **Python 3.13** (pinned in `.python-version`; the program refuses to run on other versions).
 ```bash
-pip install -r requirements.txt
+python3.13 -m venv .venv
+.venv/bin/pip install -r requirements.txt
 ```
 
 ## Usage
 ```bash
-python main.py path/to/export.json   # path relative to the current directory
-python main.py                       # uses fallback_export_path from config/config.yaml
-python main.py --warnings            # also list every data warning (short: -w)
+.venv/bin/python main.py path/to/export.json   # path relative to the current directory
+.venv/bin/python main.py                       # uses fallback_export_path from config/config.yaml
+.venv/bin/python main.py --warnings            # also list every data warning (short: -w)
 ```
 
 ## Output (current stage)
@@ -31,3 +33,5 @@ Owala (36 actions, first: day 2, last: day 335, end_reason: completed)
 ## Configuration
 - `config/config.yaml`: tunable settings (e.g. the default export path).
 - `config/schema_map.yaml`: where each field is found in the export (team name, end reason, actions).
+
+Both files are checked at startup: a misspelled or missing key stops the program with a short error message.

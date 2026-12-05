@@ -3,9 +3,23 @@ import logging
 import sys
 from pathlib import Path
 
-from apollo_debrief.settings import ROOT, load_yaml
-from apollo_debrief.loading.adapter import extract_teams
-from apollo_debrief.loading.loader import load_export
+# The Python version is pinned in .python-version. Checked before the other imports,
+# because those may already fail on a different version.
+REQUIRED_PYTHON = (Path(__file__).resolve().parent / ".python-version").read_text(encoding="utf-8").strip()
+RUNNING_PYTHON = f"{sys.version_info.major}.{sys.version_info.minor}"
+if RUNNING_PYTHON != REQUIRED_PYTHON:
+    sys.exit(
+        f"ERROR: this program needs Python {REQUIRED_PYTHON}, "
+        f"but it was started with Python {sys.version.split()[0]} ({sys.executable}).\n"
+        f"Run it with the project's virtual environment: .venv/bin/python main.py"
+    )
+
+from pydantic import ValidationError  # noqa: E402 (must come after the version check)
+
+from apollo_debrief.loading.adapter import extract_session  # noqa: E402
+from apollo_debrief.loading.loader import ExportError, load_export  # noqa: E402
+from apollo_debrief.render import render_team, render_warnings  # noqa: E402
+from apollo_debrief.settings import ROOT, load_config, load_schema_map  # noqa: E402
 
 
 def parse_args() -> argparse.Namespace:
@@ -25,39 +39,44 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def fail(message: str, *args) -> None:
+    """Report a fatal error and stop."""
+    logging.error(message, *args)
+    sys.exit(1)
+
+
 def main():
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s: %(message)s")
     args = parse_args()
-    config = load_yaml("config.yaml")
-    schema_map = load_yaml("schema_map.yaml")
+    try:
+        config = load_config()
+    except ValidationError as e:
+        fail("config/config.yaml is invalid:\n%s", e)
+    try:
+        schema_map = load_schema_map()
+    except ValidationError as e:
+        fail("config/schema_map.yaml is invalid:\n%s", e)
 
     # CLI path: relative to the current directory. Config path: relative to the project root.
-    export_path = args.export if args.export else ROOT / config["fallback_export_path"]
+    export_path = args.export if args.export else ROOT / config.fallback_export_path
     if not export_path.is_file():
-        logging.error(
+        fail(
             "Session export not found: %s\n"
             "Pass the export file as an argument (python main.py path/to/export.json) "
             "or set 'fallback_export_path' in config/config.yaml.",
             export_path,
         )
-        sys.exit(1)
+    try:
+        raw = load_export(export_path)
+    except ExportError as e:
+        fail("Cannot read the session export %s: %s", export_path, e)
 
-    raw = load_export(export_path)
-    teams, warnings = extract_teams(raw, schema_map["teams"])
+    session = extract_session(raw, schema_map)
 
-    hint = "" if args.warnings or not warnings else " (run with --warnings to list them)"
-    print(f"Warnings found: {len(warnings)}{hint}")
-    if args.warnings:
-        for warning in warnings:
-            print(f"  WARNING [{warning.code}] {warning}")
+    print(render_warnings(session.warnings, show_all=args.warnings))
     print()
-
-    for team in teams:
-        actions = team.actions
-        span = f", first: day {actions[0].purchase_day}, last: day {actions[-1].purchase_day}" if actions else ""
-        print(f"{team.name} ({len(actions)} actions{span}, end_reason: {team.end_reason})")
-        for action in actions:
-            print(f"  day {action.purchase_day:>3}  {action.action_type}")
+    for team in session.teams:
+        print(render_team(team))
         print()
 
 

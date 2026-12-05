@@ -1,23 +1,31 @@
 # Where to find things in the session export.
-# Paths are dot-separated keys, relative to the JSON root (list_path)
-# or to one team entry (everything else in the 'teams' section).
-# For name_paths / id_paths the first non-empty value wins; later entries are fallbacks.
+#
+# Every section has the same shape:
+#   path:   where the collection is
+#   fields: where each field is inside ONE item of that collection
+# Paths are dot-separated keys ("a.b.c"). Each field takes a list of paths:
+# the first non-empty value wins, later paths are fallbacks for older/newer export formats.
 
 teams:
-  list_path: players_data
-  name_paths:
-    - player_name
-    - player_metadata.player_info.player_name
-  id_paths:
-    - player_id
-    - player_metadata.player_info.player_id
-  end_reason_path: simulation_metadata.end_reason
-  is_completed_path: simulation_metadata.is_completed
+  path: players_data                      # relative to the export root; a list, one entry per team
+  fields:                                 # relative to one team entry
+    name:
+      - player_name
+      - player_metadata.player_info.player_name
+    id:
+      - player_id
+      - player_metadata.player_info.player_id
+    end_reason:
+      - simulation_metadata.end_reason
+    is_completed:
+      - simulation_metadata.is_completed
 
-  # actions_path points to a dict: action type -> list of action entries.
-  # action_fields maps our Action fields to keys inside one action entry.
-  actions_path: final_metrics.actions_taken
-  action_fields:
-    purchase_day: purchase_day
-    activation_day: activation_day
-    pending_id: pending_id
+actions:
+  path: final_metrics.actions_taken       # relative to one team entry; a dict: action type -> list of entries
+  fields:                                 # relative to one action entry
+    purchase_day:
+      - purchase_day
+    activation_day:
+      - activation_day
+    pending_id:
+      - pending_id
