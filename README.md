@@ -30,7 +30,8 @@ pytest is installed with the other packages from `requirements.txt`. Run from th
 .venv/bin/python -m pytest -v                       # one line per test
 .venv/bin/python -m pytest -x                       # stop at the first failure
 .venv/bin/python -m pytest --cov                    # also show which lines of the program no test ran
-.venv/bin/python -m pytest --cov --cov-report=html  # the same as a web page: open htmlcov/index.html
+.venv/bin/python -m pytest --cov --cov-report=html  # as a web page instead: open htmlcov/index.html
+.venv/bin/python -m pytest --cov --cov-report=html --cov-report=term   # both
 ```
 Coverage settings are in `.coveragerc`. It counts branches too (both sides of every `if`), and the runs of
 `main.py` started by `tests/cli/`. 100% means every line and branch ran in some test, not that every result was

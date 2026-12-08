@@ -4,6 +4,8 @@ source = apollo_debrief, main
 branch = True
 # main.py runs in a separate process in tests/cli: measure those runs too.
 patch = subprocess
+# main.py is never imported by the tests, only run as a program (measured through the line above).
+disable_warnings = module-not-imported
 
 [report]
 show_missing = True
