@@ -1,27 +1,73 @@
 """Read the files in config/ and validate them."""
 
+import re
 from pathlib import Path
 
 import yaml
+from pydantic import BaseModel, ValidationError
 
 from apollo_debrief.config_models import ActionCatalog, Config, SchemaMap
 
 ROOT = Path(__file__).resolve().parents[1]  # project root
+CONFIG_DIR = ROOT / "config"
 
 
-def load_yaml(name: str) -> dict:
-    """Read a YAML file from the config/ folder."""
-    with open(ROOT / "config" / name, encoding="utf-8") as f:
-        return yaml.safe_load(f)
+class ConfigError(Exception):
+    """A config file is missing, is not valid YAML or does not match its model."""
+
+
+class _Loader(yaml.SafeLoader):
+    """SafeLoader where only true/false (any case) are booleans.
+
+    Standard YAML 1.1 also reads yes/no/on/off/y/n as booleans, so a key or label such as
+    `no` would silently become False. Here those stay strings.
+    """
+
+
+_Loader.yaml_implicit_resolvers = {
+    first: [(tag, regexp) for tag, regexp in resolvers if tag != "tag:yaml.org,2002:bool"]
+    for first, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
+}
+_Loader.add_implicit_resolver(
+    "tag:yaml.org,2002:bool",
+    re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$"),
+    list("tTfF"),
+)
+
+
+def load_yaml(name: str):
+    """Read a YAML file from the config/ folder. Raises ConfigError if that is not possible."""
+    path = CONFIG_DIR / name
+    try:
+        with open(path, encoding="utf-8") as f:
+            return yaml.load(f, Loader=_Loader)  # noqa: S506 (_Loader is a SafeLoader)
+    except FileNotFoundError:
+        raise ConfigError(f"config/{name} not found") from None
+    except OSError as e:
+        raise ConfigError(f"config/{name} cannot be opened ({e.strerror})") from e
+    except UnicodeDecodeError:
+        raise ConfigError(f"config/{name} is not UTF-8 text") from None
+    except yaml.YAMLError as e:
+        raise ConfigError(f"config/{name} is not valid YAML:\n{e}") from e
+
+
+def _validated[M: BaseModel](model: type[M], name: str) -> M:
+    data = load_yaml(name)
+    if data is None:
+        raise ConfigError(f"config/{name} is empty")
+    try:
+        return model.model_validate(data)
+    except ValidationError as e:
+        raise ConfigError(f"config/{name} is invalid:\n{e}") from e
 
 
 def load_config() -> Config:
-    return Config.model_validate(load_yaml("config.yaml"))
+    return _validated(Config, "config.yaml")
 
 
 def load_schema_map() -> SchemaMap:
-    return SchemaMap.model_validate(load_yaml("schema_map.yaml"))
+    return _validated(SchemaMap, "schema_map.yaml")
 
 
 def load_action_catalog() -> ActionCatalog:
-    return ActionCatalog.model_validate(load_yaml("actions.yaml"))
+    return _validated(ActionCatalog, "actions.yaml")

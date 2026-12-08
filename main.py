@@ -1,32 +1,50 @@
 import argparse
-import logging
+import os
 import sys
 from pathlib import Path
+from typing import NoReturn
+
+
+def use_color(stream) -> bool:
+    """Colours only on a terminal, and not if the NO_COLOR environment variable is set."""
+    return stream.isatty() and "NO_COLOR" not in os.environ
+
 
 # The Python version is pinned in .python-version. Checked before the other imports,
-# because those may already fail on a different version.
-REQUIRED_PYTHON = (Path(__file__).resolve().parent / ".python-version").read_text(encoding="utf-8").strip()
+# because those may already fail on a different version. Only major.minor is compared.
+_RED, _RESET = ("\033[31m", "\033[0m") if use_color(sys.stderr) else ("", "")
+_VERSION_FILE = Path(__file__).resolve().parent / ".python-version"
+try:
+    REQUIRED_PYTHON = ".".join(_VERSION_FILE.read_text(encoding="utf-8").strip().split(".")[:2])
+except OSError:
+    sys.exit(f"{_RED}ERROR: {_VERSION_FILE.name} is missing; it must name the Python version (e.g. 3.13).{_RESET}")
 RUNNING_PYTHON = f"{sys.version_info.major}.{sys.version_info.minor}"
 if RUNNING_PYTHON != REQUIRED_PYTHON:
     sys.exit(
-        f"ERROR: this program needs Python {REQUIRED_PYTHON}, "
+        f"{_RED}ERROR: this program needs Python {REQUIRED_PYTHON}, "
         f"but it was started with Python {sys.version.split()[0]} ({sys.executable}).\n"
-        f"Run it with the project's virtual environment: .venv/bin/python main.py"
+        f"Run it with the project's virtual environment: .venv/bin/python main.py{_RESET}"
     )
 
-from pydantic import ValidationError  # noqa: E402 (must come after the version check)
-
-from apollo_debrief.features.compute import compute_features  # noqa: E402
+from apollo_debrief.features.compute import compute_features  # noqa: E402 (must come after the version check)
+from apollo_debrief.issues import DataIssue, IssueCode  # noqa: E402
 from apollo_debrief.loading.adapter import extract_session  # noqa: E402
 from apollo_debrief.loading.loader import ExportError, load_export  # noqa: E402
 from apollo_debrief.render import (  # noqa: E402
     render_categories,
     render_features,
+    render_issue,
+    render_issues,
     render_session,
     render_team,
-    render_warnings,
 )
-from apollo_debrief.settings import ROOT, load_action_catalog, load_config, load_schema_map  # noqa: E402
+from apollo_debrief.settings import (  # noqa: E402
+    ROOT,
+    ConfigError,
+    load_action_catalog,
+    load_config,
+    load_schema_map,
+)
 
 
 def parse_args() -> argparse.Namespace:
@@ -41,7 +59,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "-w", "--warnings",
         action="store_true",
-        help="List every data warning, one per line (by default only their count is shown).",
+        help="List every warning, one per line (by default only their count is shown). Errors are always listed.",
+    )
+    parser.add_argument(
+        "-i", "--info",
+        action="store_true",
+        help="List every info message, one per line (by default only their count is shown).",
     )
     parser.add_argument(
         "-s", "--session",
@@ -54,6 +77,12 @@ def parse_args() -> argparse.Namespace:
         help="Also show a table of the number of actions per category for each team.",
     )
     parser.add_argument(
+        "-a", "--actions",
+        action="store_true",
+        help="List every action of each team (by purchase day, with category), after a longer header line. "
+             "By default each team gets one short line: number of actions, last day reached.",
+    )
+    parser.add_argument(
         "-f", "--features",
         action="store_true",
         help="Also show the computed features of each team (phases, quiet periods, busiest day).",
@@ -61,47 +90,39 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def fail(message: str, *args) -> None:
+def fail(code: IssueCode, message: str) -> NoReturn:
     """Report a fatal error and stop."""
-    logging.error(message, *args)
+    print(render_issue(DataIssue(code=code, message=message), use_color(sys.stderr)), file=sys.stderr)
     sys.exit(1)
 
 
 def main():
-    logging.basicConfig(level=logging.WARNING, format="%(levelname)s: %(message)s")
     args = parse_args()
     try:
         config = load_config()
-    except ValidationError as e:
-        fail("config/config.yaml is invalid:\n%s", e)
-    try:
         schema_map = load_schema_map()
-    except ValidationError as e:
-        fail("config/schema_map.yaml is invalid:\n%s", e)
-    try:
         catalog = load_action_catalog()
-    except ValidationError as e:
-        fail("config/actions.yaml is invalid:\n%s", e)
+    except ConfigError as e:
+        fail(IssueCode.CONFIG_INVALID, str(e))
 
     # CLI path: relative to the current directory. Config path: relative to the project root.
     export_path = args.export if args.export else ROOT / config.fallback_export_path
     if not export_path.is_file():
-        fail(
-            "Session export not found: %s\n"
-            "Pass the export file as an argument (python main.py path/to/export.json) "
-            "or set 'fallback_export_path' in config/config.yaml.",
-            export_path,
-        )
+        fail(IssueCode.EXPORT_NOT_FOUND,
+             f"Session export not found: {export_path}\n"
+             "Pass the export file as an argument (python main.py path/to/export.json) "
+             "or set 'fallback_export_path' in config/config.yaml.")
     try:
         raw = load_export(export_path)
     except ExportError as e:
-        fail("Cannot read the session export %s: %s", export_path, e)
+        fail(IssueCode.EXPORT_UNREADABLE, f"Cannot read the session export {export_path}: {e}")
 
     session = extract_session(raw, schema_map, catalog)
 
     features = compute_features(session, catalog, config)
 
-    print(render_warnings(session.warnings + features.warnings, show_all=args.warnings))
+    print(render_issues(session.issues + features.issues, show_warnings=args.warnings, show_info=args.info,
+                        color=use_color(sys.stdout)))
     print()
     if args.session:
         print(render_session(session))
@@ -113,8 +134,9 @@ def main():
         print(render_features(features, catalog))
         print()
     for team in session.teams:
-        print(render_team(team, catalog))
-        print()
+        print(render_team(team, catalog, brief=not args.actions))
+        if args.actions:
+            print()
 
 
 if __name__ == "__main__":

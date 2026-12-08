@@ -3,6 +3,9 @@
 #   categories:
 #     <category id>:
 #       label: <category name shown in reports>
+#       counts_as_decision: false   # optional, default true; false = not a management decision:
+#                                   # listed and counted per category, but left out of the timing
+#                                   # (phases, quiet periods, busiest day)
 #       actions:
 #         <action type, as in the export>: <action name shown in reports>
 #
@@ -55,6 +58,7 @@ categories:
 
   dashboard:
     label: Dashboard unlocks
+    counts_as_decision: false   # unlocking a view of the data, mostly on day 1
     actions:
       unlock_aim_line_chart: 4-AIM Trends
       unlock_flipcards: Quick Stats Cards

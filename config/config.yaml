@@ -9,8 +9,8 @@ phases:
   opening_until: 0.15   # 364-day game: days 1-55
   final_from: 0.80      # 364-day game: days 292-364
 
-# Quiet periods: the time between two consecutive action days, before the first action
-# and after the last one.
+# Quiet periods: runs of days without any purchase, before the first action (from day 1),
+# between two action days, and after the last action (to the last day the team reached).
 gaps:
-  min_length_days: 21   # shorter gaps are not quiet periods
+  min_length_days: 21   # days without any purchase; shorter gaps are not quiet periods
   top_n: 2              # keep at most this many gaps per team, longest first

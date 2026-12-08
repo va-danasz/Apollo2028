@@ -3,7 +3,8 @@
 from collections import Counter
 
 from apollo_debrief.config_models import ActionCatalog
-from apollo_debrief.models import DataWarning, GapKind, LoadedSession, PhaseName, SessionFeatures, Team
+from apollo_debrief.issues import DataIssue, Severity, of_severity
+from apollo_debrief.models import GapKind, LoadedSession, PhaseName, SessionFeatures, Team
 
 UNKNOWN = "unknown"
 
@@ -12,12 +13,39 @@ def _or_unknown(value) -> str:
     return UNKNOWN if value is None else str(value)
 
 
-def render_warnings(warnings: list[DataWarning], show_all: bool) -> str:
-    """First line: the number of warnings. With show_all, one line per warning below it."""
-    hint = " (run with --warnings to list them)" if warnings and not show_all else ""
-    lines = [f"Warnings found: {len(warnings)}{hint}"]
-    if show_all:
-        lines += [f"  WARNING [{w.code}] {w}" for w in warnings]
+# ANSI colour codes. Colours are only used when the caller asks for them (see main.use_color).
+COLORS = {
+    Severity.ERROR: "\033[31m",  # red
+    Severity.WARNING: "\033[38;5;208m",  # orange (256-colour palette)
+    Severity.INFO: "\033[32m",  # green
+}
+RESET = "\033[0m"
+
+
+def paint(text: str, severity: Severity, color: bool) -> str:
+    return f"{COLORS[severity]}{text}{RESET}" if color else text
+
+
+def render_issue(issue: DataIssue, color: bool) -> str:
+    """One issue on one line (multi-line messages are indented)."""
+    message = str(issue).replace("\n", "\n    ")
+    return paint(f"{issue.severity.upper()} [{issue.code}] {message}", issue.severity, color)
+
+
+def render_issues(issues: list[DataIssue], show_warnings: bool, show_info: bool, color: bool) -> str:
+    """Errors: always listed. Warnings and info: a count, listed only when asked for."""
+    lines = []
+    errors = of_severity(issues, Severity.ERROR)
+    lines.append(paint(f"Errors: {len(errors)}", Severity.ERROR, color and bool(errors)))
+    lines += ["  " + render_issue(i, color) for i in errors]
+
+    for severity, title, flag, show in ((Severity.WARNING, "Warnings", "--warnings", show_warnings),
+                                        (Severity.INFO, "Info", "--info", show_info)):
+        found = of_severity(issues, severity)
+        hint = f" (run with {flag} to list them)" if found and not show else ""
+        lines.append(paint(f"{title}: {len(found)}{hint}", severity, color and bool(found)))
+        if show:
+            lines += ["  " + render_issue(i, color) for i in found]
     return "\n".join(lines)
 
 
@@ -37,12 +65,18 @@ def render_session(session: LoadedSession) -> str:
     ])
 
 
-def render_team(team: Team, catalog: ActionCatalog) -> str:
-    """Team header line, then one line per action (by purchase day) with its category and label."""
+def render_team(team: Team, catalog: ActionCatalog, brief: bool = False) -> str:
+    """Team header line, then one line per action (by purchase day) with its category and label.
+
+    brief: only a short header line (name, number of actions, last day reached), no action list.
+    """
     actions = team.actions
+    if brief:
+        return (f"{team.name} ({len(actions)} actions, "
+                f"reached day {_or_unknown(team.current_day)} of {_or_unknown(team.simulation_days)})")
     span = f", first: day {actions[0].purchase_day}, last: day {actions[-1].purchase_day}" if actions else ""
     reached = f", reached day {_or_unknown(team.current_day)} of {_or_unknown(team.simulation_days)}"
-    lines = [f"{team.name} ({len(actions)} actions{span}{reached}, end_reason: {team.end_reason})"]
+    lines = [f"{team.name} ({len(actions)} actions{span}{reached}, end_reason: {_or_unknown(team.end_reason)})"]
     width = max((len(catalog.category_label(a.category)) for a in actions), default=0)
     lines += [f"  day {a.purchase_day:>3}  {catalog.category_label(a.category):<{width}}  {a.label}"
               for a in actions]
@@ -83,16 +117,20 @@ def render_features(features: SessionFeatures, catalog: ActionCatalog) -> str:
         lines.append("")
         span = (f", days {t.first_action_day}-{t.last_action_day}"
                 if t.first_action_day is not None else "")
-        lines.append(f"{t.team}: {t.total_actions} actions on {t.active_days} days{span}"
+        lines.append(f"{t.team}: {t.total_actions} actions, {t.decisions} decisions on {t.active_days} days{span}"
                      f" (last day reached: {_or_unknown(t.last_day_reached)})")
         if t.phase_counts:
-            lines.append("  per phase:     " + ", ".join(f"{PHASE_LABELS[p]} {n}" for p, n in t.phase_counts.items()))
+            lengths = {p.name: p.last_day - p.first_day + 1 for p in features.phases}
+            lines.append("  per phase:     " + ", ".join(
+                f"{PHASE_LABELS[p]} {n}" + ("" if p in t.complete_phases
+                                            else f" (played {t.phase_days_played[p]} of {lengths[p]} days)")
+                for p, n in t.phase_counts.items()))
         mix = ", ".join(f"{catalog.category_label(c)} {n}" for c, n in t.category_counts.items() if n)
         lines.append(f"  per category:  {mix or '-'}")
-        gaps = "; ".join(f"days {g.start_day}-{g.end_day} ({g.length} days, {GAP_LABELS[g.kind]})"
+        gaps = "; ".join(f"days {g.first_quiet_day}-{g.last_quiet_day} ({g.length} days, {GAP_LABELS[g.kind]})"
                          for g in t.longest_gaps)
         lines.append(f"  quiet periods: {gaps or '-'}")
-        busiest = f"day {t.busiest_day.day} ({t.busiest_day.count} actions)" if t.busiest_day else "-"
+        busiest = f"day {t.busiest_day.day} ({t.busiest_day.count} decisions)" if t.busiest_day else "-"
         lines.append(f"  busiest day:   {busiest}")
-        lines.append(f"  pending at end: {t.pending_at_end}")
+        lines.append(f"  pending at end: {_or_unknown(t.pending_at_end)}")
     return "\n".join(lines)

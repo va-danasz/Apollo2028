@@ -91,6 +91,9 @@ class SchemaMap(_Strict):
 
 class ActionCategory(_Strict):
     label: str
+    # False: not a hospital-management decision (e.g. dashboard unlocks). Such actions are listed and
+    # counted per category, but left out of the timing features (phases, quiet periods, busiest day).
+    counts_as_decision: bool = True
     actions: dict[str, str]  # action type -> readable label
 
 
@@ -120,6 +123,11 @@ class ActionCatalog(_Strict):
         if category_id in self.categories:
             return self.categories[category_id].label
         return OTHER_CATEGORY_LABEL
+
+    def counts_as_decision(self, category_id: str) -> bool:
+        """Whether actions of this category count in the timing features. 'other' (unknown types) does."""
+        category = self.categories.get(category_id)
+        return category.counts_as_decision if category else True
 
     def category_order(self) -> list[str]:
         """Category ids in file order, with 'other' last."""
