@@ -1,0 +1,18 @@
+# Coverage of the program code by the tests: python -m pytest --cov
+[run]
+source = apollo_debrief, main
+branch = True
+# main.py runs in a separate process in tests/cli: measure those runs too.
+patch = subprocess
+
+[report]
+show_missing = True
+skip_covered = False
+exclude_also =
+    if __name__ == .__main__.:
+
+# The CLI tests run copies of the program from a temporary folder: count them as the real files.
+[paths]
+source =
+    ./
+    */project/

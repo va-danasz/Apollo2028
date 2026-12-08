@@ -1,0 +1,123 @@
+"""Validation rules of the config models, and the action catalog's look-ups."""
+
+import pytest
+from pydantic import ValidationError
+
+from apollo_debrief.config_models import OTHER_CATEGORY, ActionCatalog, GapsConfig, PhasesConfig, SchemaMap
+from builders import CATALOG_DICT, SCHEMA_DICT, make_catalog
+
+
+# --- phases and gaps --------------------------------------------------------------
+
+@pytest.mark.parametrize("opening, final", [(0.15, 0.8), (0.01, 0.99), (0.5, 0.51)])
+def test_phases_valid(opening, final):
+    PhasesConfig(opening_until=opening, final_from=final)
+
+
+@pytest.mark.parametrize("opening, final", [
+    (0.8, 0.15),  # wrong order
+    (0.5, 0.5),  # equal
+    (0, 0.8),  # 0 not allowed
+    (0.15, 1),  # 1 not allowed
+    (-0.1, 0.8),
+    (0.15, 1.5),
+])
+def test_phases_invalid(opening, final):
+    with pytest.raises(ValidationError):
+        PhasesConfig(opening_until=opening, final_from=final)
+
+
+@pytest.mark.parametrize("min_length, top_n", [(0, 2), (21, 0), (-1, 2)])
+def test_gaps_invalid(min_length, top_n):
+    with pytest.raises(ValidationError):
+        GapsConfig(min_length_days=min_length, top_n=top_n)
+
+
+def test_gaps_minimum_values():
+    GapsConfig(min_length_days=1, top_n=1)
+
+
+# --- schema map ------------------------------------------------------------------
+
+def test_schema_map_needs_team_name():
+    data = {**SCHEMA_DICT, "teams": {"path": "players_data", "fields": {}}}
+    with pytest.raises(ValidationError, match="name"):
+        SchemaMap.model_validate(data)
+
+
+def test_schema_map_refuses_unknown_field():
+    data = {**SCHEMA_DICT, "actions": {"path": "x", "fields": {"purchase_day": ["d"], "price": ["p"]}}}
+    with pytest.raises(ValidationError, match="price"):
+        SchemaMap.model_validate(data)
+
+
+def test_schema_map_field_must_be_a_list():
+    data = {**SCHEMA_DICT, "teams": {"path": "players_data", "fields": {"name": "player_name"}}}
+    with pytest.raises(ValidationError):
+        SchemaMap.model_validate(data)
+
+
+# --- action catalog ------------------------------------------------------------------
+
+def test_lookup_known_and_unknown():
+    catalog = make_catalog()
+    assert catalog.lookup("hire_doctor") == ("staffing", "Hire Physician")
+    assert catalog.lookup("unlock_hr_charts") == ("dashboard", "HR Charts")
+    assert catalog.lookup("not_a_type") is None
+    assert catalog.lookup("") is None
+
+
+def test_category_labels():
+    catalog = make_catalog()
+    assert catalog.category_label("staffing") == "Staffing"
+    assert catalog.category_label(OTHER_CATEGORY) == "Other"
+    assert catalog.category_label("never_heard_of_it") == "Other"
+
+
+def test_counts_as_decision():
+    catalog = make_catalog()
+    assert catalog.counts_as_decision("staffing") is True  # default
+    assert catalog.counts_as_decision("dashboard") is False  # set in the file
+    assert catalog.counts_as_decision(OTHER_CATEGORY) is True  # unknown types count
+
+
+def test_category_order_is_file_order_then_other():
+    assert make_catalog().category_order() == ["staffing", "staff_wellbeing", "dashboard", OTHER_CATEGORY]
+
+
+def test_empty_catalog():
+    catalog = ActionCatalog(categories={})
+    assert catalog.category_order() == [OTHER_CATEGORY]
+    assert catalog.lookup("hire_doctor") is None
+
+
+def test_same_action_type_in_two_categories_is_refused():
+    data = {"categories": {
+        "a": {"label": "A", "actions": {"hire_doctor": "x"}},
+        "b": {"label": "B", "actions": {"hire_doctor": "y"}},
+    }}
+    with pytest.raises(ValidationError, match="listed in both 'a' and 'b'"):
+        ActionCatalog.model_validate(data)
+
+
+def test_other_is_reserved():
+    data = {"categories": {OTHER_CATEGORY: {"label": "Misc", "actions": {}}}}
+    with pytest.raises(ValidationError, match="reserved"):
+        ActionCatalog.model_validate(data)
+
+
+def test_category_needs_label_and_actions():
+    with pytest.raises(ValidationError):
+        ActionCatalog.model_validate({"categories": {"a": {"actions": {}}}})
+    with pytest.raises(ValidationError):
+        ActionCatalog.model_validate({"categories": {"a": {"label": "A"}}})
+
+
+def test_two_catalogs_do_not_share_their_index():
+    """The look-up index is per instance (PrivateAttr with a default factory)."""
+    first = make_catalog()
+    other = ActionCatalog.model_validate({"categories": {"x": {"label": "X", "actions": {"foo": "Foo"}}}})
+    assert first.lookup("foo") is None
+    assert other.lookup("hire_doctor") is None
+    assert make_catalog().lookup("hire_doctor") is not None
+    assert CATALOG_DICT["categories"]["staffing"]["actions"]["hire_doctor"] == "Hire Physician"

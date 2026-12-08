@@ -21,9 +21,35 @@ python3.13 -m venv .venv
 Flags can be combined, e.g. `main.py -w -s -c -f`.
 
 ## Tests
+pytest is installed with the other packages from `requirements.txt`. Run from the project root:
 ```bash
-.venv/bin/python -m pytest
+.venv/bin/python -m pytest                          # every test
+.venv/bin/python -m pytest tests/loading            # one pipeline step only
+.venv/bin/python -m pytest tests/features/test_team_features.py   # one file
+.venv/bin/python -m pytest -k pending               # tests whose name contains "pending"
+.venv/bin/python -m pytest -v                       # one line per test
+.venv/bin/python -m pytest -x                       # stop at the first failure
+.venv/bin/python -m pytest --cov                    # also show which lines of the program no test ran
+.venv/bin/python -m pytest --cov --cov-report=html  # the same as a web page: open htmlcov/index.html
 ```
+Coverage settings are in `.coveragerc`. It counts branches too (both sides of every `if`), and the runs of
+`main.py` started by `tests/cli/`. 100% means every line and branch ran in some test, not that every result was
+checked.
+
+The tests use made-up data only (built in `tests/builders.py`), never a real export. They also build their own
+schema map, catalog and config, so editing `config/` does not change their results. Only
+`tests/config/test_settings.py` checks that the real files in `config/` load.
+
+| Folder            | What it checks                                                                                   |
+|-------------------|--------------------------------------------------------------------------------------------------|
+| `tests/config/`   | reading the YAML files and their error messages, the config models' rules, the action catalog, issue severities |
+| `tests/loading/`  | reading the export file, value parsing and fallback paths, actions, teams, session-level checks  |
+| `tests/features/` | game length, phases, quiet periods, busiest day, per-team features                               |
+| `tests/render/`   | the printed text (issue lists, session, teams, category table, features)                         |
+| `tests/cli/`      | `main.py` run as a separate program: flags, exit codes, broken config, wrong Python version      |
+
+`tests/cli/test_main.py` also runs the program on every `data/*.json` export found locally (only checks that it
+runs without a crash); without one that test is skipped.
 
 ## Output (current stage)
 The first lines report the problems found in the data, in three levels:
