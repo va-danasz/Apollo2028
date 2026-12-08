@@ -1,10 +1,24 @@
 # Where to find things in the session export.
 #
 # Every section has the same shape:
-#   path:   where the collection is
+#   path:   where the collection is ("" = the export root itself)
 #   fields: where each field is inside ONE item of that collection
 # Paths are dot-separated keys ("a.b.c"). Each field takes a list of paths:
 # the first non-empty value wins, later paths are fallbacks for older/newer export formats.
+
+session:
+  path: ""                                # the session fields are at the export root
+  fields:
+    session_code:
+      - session_code
+    session_status:
+      - session_status
+    export_timestamp:
+      - export_timestamp
+    total_players:
+      - total_players
+    active_players:
+      - active_players
 
 teams:
   path: players_data                      # relative to the export root; a list, one entry per team
@@ -19,6 +33,11 @@ teams:
       - simulation_metadata.end_reason
     is_completed:
       - simulation_metadata.is_completed
+    simulation_days:                      # length of the game in days
+      - simulation_metadata.simulation_days
+    current_day:                          # the last day the team reached
+      - simulation_metadata.current_day
+      - final_metrics.simulation_days_completed
 
 actions:
   path: final_metrics.actions_taken       # relative to one team entry; a dict: action type -> list of entries

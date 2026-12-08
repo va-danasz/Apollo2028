@@ -16,10 +16,17 @@ if RUNNING_PYTHON != REQUIRED_PYTHON:
 
 from pydantic import ValidationError  # noqa: E402 (must come after the version check)
 
+from apollo_debrief.features.compute import compute_features  # noqa: E402
 from apollo_debrief.loading.adapter import extract_session  # noqa: E402
 from apollo_debrief.loading.loader import ExportError, load_export  # noqa: E402
-from apollo_debrief.render import render_team, render_warnings  # noqa: E402
-from apollo_debrief.settings import ROOT, load_config, load_schema_map  # noqa: E402
+from apollo_debrief.render import (  # noqa: E402
+    render_categories,
+    render_features,
+    render_session,
+    render_team,
+    render_warnings,
+)
+from apollo_debrief.settings import ROOT, load_action_catalog, load_config, load_schema_map  # noqa: E402
 
 
 def parse_args() -> argparse.Namespace:
@@ -35,6 +42,21 @@ def parse_args() -> argparse.Namespace:
         "-w", "--warnings",
         action="store_true",
         help="List every data warning, one per line (by default only their count is shown).",
+    )
+    parser.add_argument(
+        "-s", "--session",
+        action="store_true",
+        help="Also show the session metadata (session code, status, export time, player counts, game length).",
+    )
+    parser.add_argument(
+        "-c", "--categories",
+        action="store_true",
+        help="Also show a table of the number of actions per category for each team.",
+    )
+    parser.add_argument(
+        "-f", "--features",
+        action="store_true",
+        help="Also show the computed features of each team (phases, quiet periods, busiest day).",
     )
     return parser.parse_args()
 
@@ -56,6 +78,10 @@ def main():
         schema_map = load_schema_map()
     except ValidationError as e:
         fail("config/schema_map.yaml is invalid:\n%s", e)
+    try:
+        catalog = load_action_catalog()
+    except ValidationError as e:
+        fail("config/actions.yaml is invalid:\n%s", e)
 
     # CLI path: relative to the current directory. Config path: relative to the project root.
     export_path = args.export if args.export else ROOT / config.fallback_export_path
@@ -71,12 +97,23 @@ def main():
     except ExportError as e:
         fail("Cannot read the session export %s: %s", export_path, e)
 
-    session = extract_session(raw, schema_map)
+    session = extract_session(raw, schema_map, catalog)
 
-    print(render_warnings(session.warnings, show_all=args.warnings))
+    features = compute_features(session, catalog, config)
+
+    print(render_warnings(session.warnings + features.warnings, show_all=args.warnings))
     print()
+    if args.session:
+        print(render_session(session))
+        print()
+    if args.categories:
+        print(render_categories(session.teams, catalog))
+        print()
+    if args.features:
+        print(render_features(features, catalog))
+        print()
     for team in session.teams:
-        print(render_team(team))
+        print(render_team(team, catalog))
         print()
 
 

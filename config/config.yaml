@@ -1,3 +1,16 @@
 # Used only when no export file is given on the command line.
 # Path is relative to the project root.
 fallback_export_path: data/sample_output_9player.json
+
+# Game phases, as fractions of the game length (simulation_days).
+# A purchase day d is in the opening if d <= round(opening_until * length),
+# in the final stretch if d > round(final_from * length), otherwise in the middle game.
+phases:
+  opening_until: 0.15   # 364-day game: days 1-55
+  final_from: 0.80      # 364-day game: days 292-364
+
+# Quiet periods: the time between two consecutive action days, before the first action
+# and after the last one.
+gaps:
+  min_length_days: 21   # shorter gaps are not quiet periods
+  top_n: 2              # keep at most this many gaps per team, longest first

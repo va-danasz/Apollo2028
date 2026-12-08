@@ -6,7 +6,10 @@ instead of silently producing empty values.
 
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, model_validator
+
+OTHER_CATEGORY = "other"  # category of action types missing from actions.yaml
+OTHER_CATEGORY_LABEL = "Other"
 
 
 class _Strict(BaseModel):
@@ -15,23 +18,57 @@ class _Strict(BaseModel):
 
 # --- config.yaml -----------------------------------------------------------
 
+class PhasesConfig(_Strict):
+    """Phase boundaries as fractions of the game length."""
+    opening_until: float = Field(gt=0, lt=1)
+    final_from: float = Field(gt=0, lt=1)
+
+    @model_validator(mode="after")
+    def _ordered(self):
+        if self.opening_until >= self.final_from:
+            raise ValueError("opening_until must be smaller than final_from")
+        return self
+
+
+class GapsConfig(_Strict):
+    min_length_days: int = Field(ge=1)
+    top_n: int = Field(ge=1)
+
+
 class Config(_Strict):
     fallback_export_path: Path  # relative to the project root
+    phases: PhasesConfig
+    gaps: GapsConfig
 
 
 # --- schema_map.yaml -------------------------------------------------------
+
+class SessionFields(_Strict):
+    session_code: list[str] = []
+    session_status: list[str] = []
+    export_timestamp: list[str] = []
+    total_players: list[str] = []
+    active_players: list[str] = []
+
 
 class TeamFields(_Strict):
     name: list[str]
     id: list[str] = []
     end_reason: list[str] = []
     is_completed: list[str] = []
+    simulation_days: list[str] = []
+    current_day: list[str] = []
 
 
 class ActionFields(_Strict):
     purchase_day: list[str]
     activation_day: list[str] = []
     pending_id: list[str] = []
+
+
+class SessionSection(_Strict):
+    path: str = ""  # "" = the export root
+    fields: SessionFields
 
 
 class TeamsSection(_Strict):
@@ -45,5 +82,45 @@ class ActionsSection(_Strict):
 
 
 class SchemaMap(_Strict):
+    session: SessionSection
     teams: TeamsSection
     actions: ActionsSection
+
+
+# --- actions.yaml ----------------------------------------------------------
+
+class ActionCategory(_Strict):
+    label: str
+    actions: dict[str, str]  # action type -> readable label
+
+
+class ActionCatalog(_Strict):
+    """Category and readable label of each action type. Look-ups go through `lookup`."""
+    categories: dict[str, ActionCategory]
+
+    _index: dict[str, tuple[str, str]] = PrivateAttr(default_factory=dict)  # action type -> (category, label)
+
+    @model_validator(mode="after")
+    def _build_index(self):
+        if OTHER_CATEGORY in self.categories:
+            raise ValueError(f"'{OTHER_CATEGORY}' is reserved for action types missing from the catalog")
+        for category_id, category in self.categories.items():
+            for action_type, label in category.actions.items():
+                if action_type in self._index:
+                    raise ValueError(f"action type '{action_type}' is listed in both "
+                                     f"'{self._index[action_type][0]}' and '{category_id}'")
+                self._index[action_type] = (category_id, label)
+        return self
+
+    def lookup(self, action_type: str) -> tuple[str, str] | None:
+        """(category id, label) of an action type, or None if it is not in the catalog."""
+        return self._index.get(action_type)
+
+    def category_label(self, category_id: str) -> str:
+        if category_id in self.categories:
+            return self.categories[category_id].label
+        return OTHER_CATEGORY_LABEL
+
+    def category_order(self) -> list[str]:
+        """Category ids in file order, with 'other' last."""
+        return [*self.categories, OTHER_CATEGORY]

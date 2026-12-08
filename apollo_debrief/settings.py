@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from apollo_debrief.config_models import Config, SchemaMap
+from apollo_debrief.config_models import ActionCatalog, Config, SchemaMap
 
 ROOT = Path(__file__).resolve().parents[1]  # project root
 
@@ -21,3 +21,7 @@ def load_config() -> Config:
 
 def load_schema_map() -> SchemaMap:
     return SchemaMap.model_validate(load_yaml("schema_map.yaml"))
+
+
+def load_action_catalog() -> ActionCatalog:
+    return ActionCatalog.model_validate(load_yaml("actions.yaml"))

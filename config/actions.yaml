@@ -1,0 +1,63 @@
+# Action catalog: the category and the readable label of every action type in the export.
+#
+#   categories:
+#     <category id>:
+#       label: <category name shown in reports>
+#       actions:
+#         <action type, as in the export>: <action name shown in reports>
+#
+# The game's "operations" group is split here into "training" and "policies".
+# Each action type may appear in one category only. An action type found in the export but
+# missing here is reported as a warning and counted under "Other".
+
+categories:
+  staffing:
+    label: Staffing
+    actions:
+      hire_doctor: Hire Physician
+      hire_nurse: Hire Nurse
+      emergency_physician: Hire Physician (Agency)
+      emergency_nurse: Hire Nurse (Agency)
+      fire_physician: Fire Physician
+      fire_nurse: Fire Nurse
+
+  resources:
+    label: Beds and equipment
+    actions:
+      expand_capacity: Increase Bed Capacity
+      improve_facilities: Improve Equipment Pool
+      decommission_bed: Decommission Bed
+      decommission_equipment: Decommission Equipment
+
+  staff_wellbeing:
+    label: Staff wellbeing
+    actions:
+      wellness_program: Wellness Program
+      peer_support: Peer Support
+      counseling_services: Counseling
+      protected_admin_time: Protected Admin Time
+
+  training:
+    label: Training
+    actions:
+      continuing_professional_education: Continuing Professional Education Programs
+      communication_skills_training: Communication Skills Training
+      burnout_training: Burnout Training
+
+  policies:
+    label: Policies
+    actions:
+      enact_high_throughput_policy: Enact High Throughput Policy
+      withdraw_high_throughput_policy: Withdraw High Throughput Policy
+      # Switched off in the game since 2026-11-16; kept so that older exports still map.
+      enact_quality_treatment_policy: Enact Quality Treatment Policy
+      withdraw_quality_treatment_policy: Withdraw Quality Treatment Policy
+
+  dashboard:
+    label: Dashboard unlocks
+    actions:
+      unlock_aim_line_chart: 4-AIM Trends
+      unlock_flipcards: Quick Stats Cards
+      unlock_hr_charts: HR Charts
+      unlock_staff_table: Staff Details
+      unlock_financial_trends: Financial Trends
