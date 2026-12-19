@@ -1,0 +1,68 @@
+# Fact rules: each rule looks for one pattern in the computed features and produces facts with their
+# evidence (the numbers the report may mention). Rules decide WHAT may be said; the template only
+# gives a plain sentence for it.
+#
+#   rules:
+#     <rule id>:               # lower case letters, digits and _
+#       kind: <rule kind>      # what the rule looks for (see below)
+#       section: <section>     # where the fact goes in the report: opening | middle | final | compare,
+#                              # or by_days: the phase of the days the fact is about
+#       span_policy: majority  # optional, only with by_days, for days in more than one phase:
+#                              # start | majority (default; a tie goes to the earlier phase) | end
+#       importance: 3          # 1-5; higher = more likely to be picked for the report
+#       template: "..."        # the sentence; {team} and the kind's evidence can be used as placeholders
+#       template_with_non_decisions: "..."
+#                              # optional, only for kinds about days (first_decision, quiet_period):
+#                              # used instead of template when actions that do not count as a decision
+#                              # (counts_as_decision: false in actions.yaml, e.g. dashboard unlocks) fall
+#                              # on the fact's days. Leave it out to not mention such actions at all.
+#                              # It may also use {non_decision_labels} (e.g. "4-AIM Trends and HR Charts")
+#                              # and {non_decision_categories} (e.g. "Dashboard unlocks").
+#       ...                    # the kind's own settings
+#
+# Kinds about days also give {non_decision_actions}: how many such actions fell on the fact's days.
+#
+# Rule kinds, their settings and evidence:
+#   first_decision  the team's first decision came after the first min_fraction of the game.
+#                   settings: min_fraction (between 0 and 1)
+#                   evidence: first_decision_day
+#   no_decisions    the team made no decisions at all (dashboard unlocks do not count).
+#                   evidence: none
+#   quiet_period    a quiet period (days without decisions) of at least min_length_days.
+#                   settings: min_length_days, gap_kinds: list of between | before_first | after_last
+#                   (default [between]); after_last is used only for teams that played to the end.
+#                   evidence: first_quiet_day, last_quiet_day, length
+#
+# Templates describe what a team did, never why, without praise or criticism.
+
+rules:
+  late_start:
+    kind: first_decision
+    section: opening      # about the opening by definition: nothing was decided before that day
+    importance: 3
+    min_fraction: 0.05    # 364-day game: first decision after day 18
+    template: "{team} made its first decision on day {first_decision_day}."
+    template_with_non_decisions: "{team} made its first decision on day {first_decision_day}. Before that, its only actions were: {non_decision_labels}."
+
+  no_decisions:
+    kind: no_decisions
+    section: opening
+    importance: 5
+    template: "{team} made no decisions during the game."
+
+  long_quiet_period:
+    kind: quiet_period
+    section: by_days
+    importance: 3
+    min_length_days: 40
+    template: "{team} made no decisions from day {first_quiet_day} to day {last_quiet_day} ({length} days)."
+    template_with_non_decisions: "{team} made no decisions from day {first_quiet_day} to day {last_quiet_day} ({length} days). Its only actions in that time were: {non_decision_labels}."
+
+  quiet_end:
+    kind: quiet_period
+    section: final
+    importance: 3
+    min_length_days: 30
+    gap_kinds: [after_last]
+    template: "{team} made no decisions in its last {length} days, from day {first_quiet_day} to day {last_quiet_day}."
+    template_with_non_decisions: "{team} made no decisions in its last {length} days, from day {first_quiet_day} to day {last_quiet_day}. Its only actions in that time were: {non_decision_labels}."

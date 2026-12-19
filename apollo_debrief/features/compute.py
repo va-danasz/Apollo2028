@@ -8,7 +8,7 @@ Timing uses only actions whose category counts as a decision (config/actions.yam
 import math
 from collections import Counter
 
-from apollo_debrief.config_models import OTHER_CATEGORY, ActionCatalog, Config, GapsConfig, PhasesConfig
+from apollo_debrief.config_models import OTHER_CATEGORY, ActionCatalog, Config, PhasesConfig
 from apollo_debrief.issues import DataIssue, IssueCode
 from apollo_debrief.models import (
     BusiestDay,
@@ -23,7 +23,7 @@ from apollo_debrief.models import (
 )
 
 
-def _round_half_up(x: float) -> int:
+def round_half_up(x: float) -> int:
     """Ordinary rounding (2.5 -> 3). Python's round() would round 2.5 to 2."""
     return math.floor(x + 0.5)
 
@@ -46,8 +46,8 @@ def game_length(session: LoadedSession, issues: list[DataIssue]) -> int | None:
 
 def make_phases(length: int, cfg: PhasesConfig) -> list[Phase]:
     """Split days 1..length into opening, middle and final stretch (inclusive day ranges)."""
-    opening_last = max(1, _round_half_up(cfg.opening_until * length))
-    final_first = max(opening_last + 1, _round_half_up(cfg.final_from * length) + 1)
+    opening_last = max(1, round_half_up(cfg.opening_until * length))
+    final_first = max(opening_last + 1, round_half_up(cfg.final_from * length) + 1)
     return [
         Phase(name=PhaseName.OPENING, first_day=1, last_day=opening_last),
         Phase(name=PhaseName.MIDDLE, first_day=opening_last + 1, last_day=final_first - 1),
@@ -65,11 +65,12 @@ def phase_of(day: int, phases: list[Phase]) -> PhaseName:
     return PhaseName.MIDDLE
 
 
-def find_gaps(action_days: list[int], last_day_reached: int | None, cfg: GapsConfig) -> list[Gap]:
-    """The longest quiet periods, longest first (ties: the earlier one first).
+def find_gaps(action_days: list[int], last_day_reached: int | None) -> list[Gap]:
+    """Every quiet period (at least one day long), longest first (ties: the earlier one first).
 
     `action_days` must be sorted and distinct. A team with no actions has no gaps.
     Day 1 is taken as the first day a purchase is possible.
+    Which gaps are long enough to mention is decided later (rules.yaml, and gaps in config.yaml for --features).
     """
     if not action_days:
         return []
@@ -78,9 +79,9 @@ def find_gaps(action_days: list[int], last_day_reached: int | None, cfg: GapsCon
              for a, b in zip(action_days, action_days[1:])]
     if last_day_reached is not None:
         gaps.append(Gap(kind=GapKind.AFTER_LAST, first_quiet_day=action_days[-1] + 1, last_quiet_day=last_day_reached))
-    long_enough = [g for g in gaps if g.length >= cfg.min_length_days]
-    long_enough.sort(key=lambda g: (-g.length, g.first_quiet_day))
-    return long_enough[:cfg.top_n]
+    gaps = [g for g in gaps if g.length >= 1]
+    gaps.sort(key=lambda g: (-g.length, g.first_quiet_day))
+    return gaps
 
 
 def days_played(phase: Phase, last_day_reached: int | None) -> int:
@@ -96,8 +97,7 @@ def busiest_day(per_day: Counter[int]) -> BusiestDay | None:
     return BusiestDay(day=day, count=count)
 
 
-def team_features(team: Team, length: int | None, phases: list[Phase],
-                  catalog: ActionCatalog, cfg: Config) -> TeamFeatures:
+def team_features(team: Team, length: int | None, phases: list[Phase], catalog: ActionCatalog) -> TeamFeatures:
     days = [a.purchase_day for a in team.actions if catalog.counts_as_decision(a.category)]
     per_day = Counter(days)
     last_day_reached = team.current_day if team.current_day is not None else length
@@ -128,10 +128,11 @@ def team_features(team: Team, length: int | None, phases: list[Phase],
         phase_days_played=phase_days_played,
         complete_phases=complete_phases,
         category_counts=category_counts,
-        longest_gaps=find_gaps(sorted(per_day), last_day_reached, cfg.gaps),
+        gaps=find_gaps(sorted(per_day), last_day_reached),
         pending_at_end=(None if any(a.pending is None for a in team.actions)
                         else sum(1 for a in team.actions if a.pending)),
         busiest_day=busiest_day(per_day),
+        non_decisions=[a for a in team.actions if not catalog.counts_as_decision(a.category)],
     )
 
 
@@ -143,6 +144,6 @@ def compute_features(session: LoadedSession, catalog: ActionCatalog, config: Con
     return SessionFeatures(
         simulation_days=length,
         phases=phases,
-        teams=[team_features(t, length, phases, catalog, config) for t in session.teams],
+        teams=[team_features(t, length, phases, catalog) for t in session.teams],
         issues=issues,
     )

@@ -4,15 +4,15 @@ from collections import Counter
 
 import pytest
 
-from apollo_debrief.config_models import GapsConfig, PhasesConfig
+from apollo_debrief.config_models import PhasesConfig
 from apollo_debrief.features.compute import (
-    _round_half_up,
     busiest_day,
     days_played,
     find_gaps,
     game_length,
     make_phases,
     phase_of,
+    round_half_up,
 )
 from apollo_debrief.issues import IssueCode, Severity
 from apollo_debrief.models import Gap, GapKind, Phase, PhaseName
@@ -25,7 +25,7 @@ DEFAULT_PHASES = PhasesConfig(opening_until=0.15, final_from=0.80)
 
 @pytest.mark.parametrize("x, expected", [(2.5, 3), (3.5, 4), (2.4999, 2), (0.5, 1), (0.0, 0), (54.6, 55), (291.2, 291)])
 def test_round_half_up(x, expected):
-    assert _round_half_up(x) == expected
+    assert round_half_up(x) == expected
 
 
 # --- game_length ---------------------------------------------------------------------------
@@ -139,9 +139,8 @@ def test_days_played(last_day_reached, expected):
 
 # --- find_gaps --------------------------------------------------------------------------------------
 
-def gaps(days, last, min_length=21, top_n=2):
-    return [(g.kind, g.first_quiet_day, g.last_quiet_day, g.length)
-            for g in find_gaps(days, last, GapsConfig(min_length_days=min_length, top_n=top_n))]
+def gaps(days, last):
+    return [(g.kind, g.first_quiet_day, g.last_quiet_day, g.length) for g in find_gaps(days, last)]
 
 
 def test_gap_length():
@@ -153,7 +152,7 @@ def test_no_actions_no_gaps():
 
 
 def test_all_three_kinds():
-    result = gaps([30, 100], 200, min_length=1, top_n=10)
+    result = gaps([30, 100], 200)
     assert result == [
         (GapKind.AFTER_LAST, 101, 200, 100),
         (GapKind.BETWEEN, 31, 99, 69),
@@ -162,41 +161,36 @@ def test_all_three_kinds():
 
 
 def test_first_action_on_day_one_has_no_gap_before():
-    assert gaps([1, 2, 3], 3, min_length=1, top_n=10) == []
+    assert gaps([1, 2, 3], 3) == []
 
 
 def test_consecutive_days_have_no_gap():
-    assert gaps([10, 11], 11, min_length=1, top_n=10) == [(GapKind.BEFORE_FIRST, 1, 9, 9)]
+    assert gaps([10, 11], 11) == [(GapKind.BEFORE_FIRST, 1, 9, 9)]
 
 
-def test_min_length_is_inclusive():
-    # before: 1-20 = 20 days, between: 22-42 = 21 days
-    assert gaps([21, 43], 43) == [(GapKind.BETWEEN, 22, 42, 21)]
-
-
-def test_top_n_keeps_the_longest():
-    days = [1, 30, 80, 200]  # gaps between: 28, 49, 119
-    assert gaps(days, 200, top_n=2) == [(GapKind.BETWEEN, 81, 199, 119), (GapKind.BETWEEN, 31, 79, 49)]
-    assert len(gaps(days, 200, top_n=1)) == 1
-    assert len(gaps(days, 200, top_n=10)) == 3
+def test_every_gap_is_kept_longest_first():
+    """No length threshold here: rules.yaml and the --features display decide what is long enough."""
+    assert gaps([1, 3, 30, 80, 200], 200) == [
+        (GapKind.BETWEEN, 81, 199, 119), (GapKind.BETWEEN, 31, 79, 49), (GapKind.BETWEEN, 4, 29, 26),
+        (GapKind.BETWEEN, 2, 2, 1)]
 
 
 def test_ties_earlier_gap_first():
-    assert gaps([1, 32, 63], 63, min_length=1, top_n=10) == [
+    assert gaps([1, 32, 63], 63) == [
         (GapKind.BETWEEN, 2, 31, 30), (GapKind.BETWEEN, 33, 62, 30)]
 
 
 def test_unknown_last_day_has_no_gap_after():
-    assert gaps([100], None, min_length=1) == [(GapKind.BEFORE_FIRST, 1, 99, 99)]
+    assert gaps([100], None) == [(GapKind.BEFORE_FIRST, 1, 99, 99)]
 
 
 def test_action_on_last_day_has_no_gap_after():
-    assert gaps([364], 364, min_length=1) == [(GapKind.BEFORE_FIRST, 1, 363, 363)]
+    assert gaps([364], 364) == [(GapKind.BEFORE_FIRST, 1, 363, 363)]
 
 
 def test_action_after_last_day_reached_has_no_gap_after():
     """An action bought after current_day (reported by the Load step) must not create a negative gap."""
-    assert gaps([10, 250], 200, min_length=1, top_n=10) == [
+    assert gaps([10, 250], 200) == [
         (GapKind.BETWEEN, 11, 249, 239), (GapKind.BEFORE_FIRST, 1, 9, 9)]
 
 

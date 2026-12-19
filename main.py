@@ -32,17 +32,20 @@ from apollo_debrief.loading.adapter import extract_session  # noqa: E402
 from apollo_debrief.loading.loader import ExportError, load_export  # noqa: E402
 from apollo_debrief.render import (  # noqa: E402
     render_categories,
+    render_facts,
     render_features,
     render_issue,
     render_issues,
     render_session,
     render_team,
 )
+from apollo_debrief.rules.evaluate import evaluate_rules  # noqa: E402
 from apollo_debrief.settings import (  # noqa: E402
     ROOT,
     ConfigError,
     load_action_catalog,
     load_config,
+    load_rules,
     load_schema_map,
 )
 
@@ -87,6 +90,11 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Also show the computed features of each team (phases, quiet periods, busiest day).",
     )
+    parser.add_argument(
+        "-r", "--rules",
+        action="store_true",
+        help="Also show the facts found by the rules in config/rules.yaml, with their evidence.",
+    )
     return parser.parse_args()
 
 
@@ -102,6 +110,7 @@ def main():
         config = load_config()
         schema_map = load_schema_map()
         catalog = load_action_catalog()
+        rules = load_rules()
     except ConfigError as e:
         fail(IssueCode.CONFIG_INVALID, str(e))
 
@@ -120,8 +129,9 @@ def main():
     session = extract_session(raw, schema_map, catalog)
 
     features = compute_features(session, catalog, config)
+    facts = evaluate_rules(features, rules, catalog)
 
-    print(render_issues(session.issues + features.issues, show_warnings=args.warnings, show_info=args.info,
+    print(render_issues(session.issues + features.issues + facts.issues, show_warnings=args.warnings, show_info=args.info,
                         color=use_color(sys.stdout)))
     print()
     if args.session:
@@ -131,7 +141,10 @@ def main():
         print(render_categories(session.teams, catalog))
         print()
     if args.features:
-        print(render_features(features, catalog))
+        print(render_features(features, catalog, config.gaps))
+        print()
+    if args.rules:
+        print(render_facts(facts))
         print()
     for team in session.teams:
         print(render_team(team, catalog, brief=not args.actions))

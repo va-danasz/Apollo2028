@@ -2,10 +2,11 @@
 
 from apollo_debrief.features.compute import compute_features
 from apollo_debrief.issues import DataIssue, IssueCode
-from apollo_debrief.models import SessionInfo
+from apollo_debrief.models import Fact, PhaseName, Section, SessionFacts, SessionInfo
 from apollo_debrief.render import (
     RESET,
     render_categories,
+    render_facts,
     render_features,
     render_issue,
     render_issues,
@@ -154,9 +155,10 @@ def test_render_categories_no_teams():
 
 # --- features ----------------------------------------------------------------------------------------
 
-def render(*teams, simulation_days=364):
+def render(*teams, simulation_days=364, **gaps):
     s = session(*teams, simulation_days=simulation_days)
-    return render_features(compute_features(s, make_catalog(), make_config()), make_catalog())
+    config = make_config(**gaps)
+    return render_features(compute_features(s, make_catalog(), config), make_catalog(), config.gaps)
 
 
 def test_render_features_full_team():
@@ -171,6 +173,19 @@ def test_render_features_full_team():
         "  busiest day:   day 3 (2 decisions)",
         "  pending at end: 0",
     ]
+
+
+def test_render_features_quiet_periods_filtered_by_config():
+    t = team("A", action(1), action(30), action(80), action(200), current_day=200)  # gaps: 28, 49, 119 days
+    assert "  quiet periods: days 81-199 (119 days, between actions); days 31-79 (49 days, between actions)" in render(t)
+    assert "  quiet periods: days 81-199 (119 days, between actions)\n" in render(t, top_n=1)
+    assert "  quiet periods: -" in render(t, min_length_days=120)
+    # the threshold is inclusive: 49 days is enough for min_length_days 49
+    assert "days 31-79 (49 days" in render(t, min_length_days=49)
+
+
+def test_render_features_busiest_day_singular():
+    assert "  busiest day:   day 10 (1 decision)" in render(team("A", action(10)))
 
 
 def test_render_features_team_without_actions():
@@ -197,3 +212,26 @@ def test_render_features_unknown_length():
 def test_render_features_pending_unknown():
     text = render(team("A", action(10, pending=None)))
     assert "  pending at end: unknown" in text
+
+
+# --- facts -------------------------------------------------------------------------------------------
+
+def test_render_facts():
+    facts = SessionFacts(issues=[], facts=[
+        Fact(rule_id="quiet", section=Section.MIDDLE, teams=("A",), phases=(PhaseName.MIDDLE, PhaseName.FINAL),
+             importance=3, magnitude=27, evidence={"first_quiet_day": 282, "last_quiet_day": 308, "length": 27},
+             params={"non_decision_labels": "HR Charts"}),
+        Fact(rule_id="idle", section=Section.OPENING, teams=("B", "C"), importance=5, magnitude=0, evidence={}),
+    ])
+    assert render_facts(facts).splitlines() == [
+        "Facts: 2",
+        "  [middle] quiet (importance 3): A",
+        "      evidence: first_quiet_day 282, last_quiet_day 308, length 27; phases: middle game, final stretch",
+        "      non_decision_labels: HR Charts",
+        "  [opening] idle (importance 5): B, C",
+        "      evidence: -; phases: -",
+    ]
+
+
+def test_render_no_facts():
+    assert render_facts(SessionFacts(facts=[], issues=[])) == "Facts: 0"

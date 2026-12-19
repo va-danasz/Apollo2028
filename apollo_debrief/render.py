@@ -2,15 +2,20 @@
 
 from collections import Counter
 
-from apollo_debrief.config_models import ActionCatalog
+from apollo_debrief.config_models import ActionCatalog, GapsConfig
 from apollo_debrief.issues import DataIssue, Severity, of_severity
-from apollo_debrief.models import GapKind, LoadedSession, PhaseName, SessionFeatures, Team
+from apollo_debrief.models import GapKind, LoadedSession, PhaseName, SessionFacts, SessionFeatures, Team
 
 UNKNOWN = "unknown"
 
 
 def _or_unknown(value) -> str:
     return UNKNOWN if value is None else str(value)
+
+
+def plural(n: int, word: str) -> str:
+    """'1 decision', '2 decisions'."""
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
 
 
 # ANSI colour codes. Colours are only used when the caller asks for them (see main.use_color).
@@ -106,8 +111,11 @@ GAP_LABELS = {GapKind.BEFORE_FIRST: "before the first action", GapKind.BETWEEN: 
               GapKind.AFTER_LAST: "after the last action"}
 
 
-def render_features(features: SessionFeatures, catalog: ActionCatalog) -> str:
-    """Phase boundaries, then a short block per team with the computed features."""
+def render_features(features: SessionFeatures, catalog: ActionCatalog, gaps_cfg: GapsConfig) -> str:
+    """Phase boundaries, then a short block per team with the computed features.
+
+    Quiet periods: only those at least gaps_cfg.min_length_days long, at most gaps_cfg.top_n per team.
+    """
     if features.phases:
         ranges = ", ".join(f"{PHASE_LABELS[p.name]} days {p.first_day}-{p.last_day}" for p in features.phases)
         lines = [f"Phases ({features.simulation_days}-day game): {ranges}"]
@@ -128,9 +136,21 @@ def render_features(features: SessionFeatures, catalog: ActionCatalog) -> str:
         mix = ", ".join(f"{catalog.category_label(c)} {n}" for c, n in t.category_counts.items() if n)
         lines.append(f"  per category:  {mix or '-'}")
         gaps = "; ".join(f"days {g.first_quiet_day}-{g.last_quiet_day} ({g.length} days, {GAP_LABELS[g.kind]})"
-                         for g in t.longest_gaps)
+                         for g in [g for g in t.gaps if g.length >= gaps_cfg.min_length_days][:gaps_cfg.top_n])
         lines.append(f"  quiet periods: {gaps or '-'}")
-        busiest = f"day {t.busiest_day.day} ({t.busiest_day.count} decisions)" if t.busiest_day else "-"
+        busiest = f"day {t.busiest_day.day} ({plural(t.busiest_day.count, 'decision')})" if t.busiest_day else "-"
         lines.append(f"  busiest day:   {busiest}")
         lines.append(f"  pending at end: {_or_unknown(t.pending_at_end)}")
+    return "\n".join(lines)
+
+
+def render_facts(facts: SessionFacts) -> str:
+    """Every fact the rules found, in report order, with its evidence (no sentences yet)."""
+    lines = [f"Facts: {len(facts.facts)}"]
+    for f in facts.facts:
+        evidence = ", ".join(f"{k} {v}" for k, v in f.evidence.items()) or "-"
+        phases = ", ".join(PHASE_LABELS[p] for p in f.phases) or "-"
+        lines.append(f"  [{f.section}] {f.rule_id} (importance {f.importance}): {', '.join(f.teams)}")
+        lines.append(f"      evidence: {evidence}; phases: {phases}")
+        lines += [f"      {k}: {v}" for k, v in f.params.items()]
     return "\n".join(lines)

@@ -56,6 +56,8 @@ class IssueCode(StrEnum):
     # features step
     GAME_LENGTH_ESTIMATED = "game_length_estimated"
     GAME_LENGTH_UNKNOWN = "game_length_unknown"
+    # rules step
+    RULE_SKIPPED = "rule_skipped"
 
 
 SEVERITY: dict[IssueCode, Severity] = {
@@ -90,6 +92,8 @@ SEVERITY: dict[IssueCode, Severity] = {
 
     IssueCode.GAME_LENGTH_ESTIMATED: Severity.WARNING,
     IssueCode.GAME_LENGTH_UNKNOWN: Severity.ERROR,
+
+    IssueCode.RULE_SKIPPED: Severity.WARNING,  # a rule needs data that is missing (e.g. the game length)
 }
 
 _missing = set(IssueCode) - set(SEVERITY)

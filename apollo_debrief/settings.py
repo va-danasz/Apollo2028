@@ -7,6 +7,7 @@ import yaml
 from pydantic import BaseModel, ValidationError
 
 from apollo_debrief.config_models import ActionCatalog, Config, SchemaMap
+from apollo_debrief.rules.kinds import RulesConfig
 
 ROOT = Path(__file__).resolve().parents[1]  # project root
 CONFIG_DIR = ROOT / "config"
@@ -71,3 +72,7 @@ def load_schema_map() -> SchemaMap:
 
 def load_action_catalog() -> ActionCatalog:
     return _validated(ActionCatalog, "actions.yaml")
+
+
+def load_rules() -> RulesConfig:
+    return _validated(RulesConfig, "rules.yaml")

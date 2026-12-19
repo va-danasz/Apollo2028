@@ -75,9 +75,10 @@ def test_relative_path_from_another_directory(export_file):
 
 
 def test_all_flags(export_file):
-    result = run(export_file, "-w", "-i", "-s", "-c", "-f", "-a")
+    result = run(export_file, "-w", "-i", "-s", "-c", "-f", "-a", "-r")
     assert result.returncode == 0, result.stderr
     out = result.stdout
+    assert re.search(r"(?m)^Facts: \d+$", out)
     assert "WARNING [unknown_action_type]" in out
     assert "INFO [pending_at_end] Team 'Alpha'" in out
     assert "INFO [team_not_finished] Team 'Beta'" in out
@@ -89,13 +90,14 @@ def test_all_flags(export_file):
 
 
 def test_long_flags_same_as_short(export_file):
-    short = run(export_file, "-w", "-i", "-s", "-c", "-f", "-a")
-    long = run(export_file, "--warnings", "--info", "--session", "--categories", "--features", "--actions")
+    short = run(export_file, "-w", "-i", "-s", "-c", "-f", "-a", "-r")
+    long = run(export_file, "--warnings", "--info", "--session", "--categories", "--features", "--actions",
+               "--rules")
     assert short.stdout == long.stdout
 
 
 def test_output_is_reproducible(export_file):
-    assert run(export_file, "-f", "-a").stdout == run(export_file, "-f", "-a").stdout
+    assert run(export_file, "-f", "-a", "-r").stdout == run(export_file, "-f", "-a", "-r").stdout
 
 
 def test_no_colors_when_not_a_terminal(export_file):
@@ -119,10 +121,12 @@ def test_export_with_data_errors_still_runs(tmp_path):
 def test_export_without_teams(tmp_path):
     path = tmp_path / "export.json"
     path.write_text("{}", encoding="utf-8")
-    result = run(path, "-f", "-s", "-c")
+    result = run(path, "-f", "-s", "-c", "-r", "-w")
     assert result.returncode == 0, result.stderr
     assert "ERROR [no_teams]" in result.stdout
     assert "ERROR [game_length_unknown]" in result.stdout
+    assert "WARNING [rule_skipped]" in result.stdout
+    assert "Facts: 0" in result.stdout
 
 
 # --- fatal errors ------------------------------------------------------------------------------------
@@ -179,7 +183,7 @@ def test_missing_fallback_export(project_copy):
     assert "fallback_export_path" in result.stderr
 
 
-@pytest.mark.parametrize("file", ["config.yaml", "schema_map.yaml", "actions.yaml"])
+@pytest.mark.parametrize("file", ["config.yaml", "schema_map.yaml", "actions.yaml", "rules.yaml"])
 def test_broken_config_stops_the_program(project_copy, export_file, file):
     (project_copy / "config" / file).write_text("unexpected_key: 1\n", encoding="utf-8")
     result = run(export_file, main=project_copy / "main.py")
@@ -224,6 +228,6 @@ REAL_EXPORTS = sorted(Path(ROOT / "data").glob("*.json"))
 @pytest.mark.parametrize("path", REAL_EXPORTS or [pytest.param(None, marks=pytest.mark.skip("no local export"))],
                          ids=lambda p: p.name if p else "none")
 def test_real_export_runs(path):
-    result = run(path, "-s", "-c", "-f", "-a")
+    result = run(path, "-s", "-c", "-f", "-a", "-r")
     assert result.returncode == 0, result.stderr
     assert result.stdout.startswith("Errors: ")

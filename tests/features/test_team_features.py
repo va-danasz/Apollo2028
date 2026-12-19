@@ -9,10 +9,9 @@ from builders import action, codes, make_catalog, make_config, session, team
 O, M, F = PhaseName.OPENING, PhaseName.MIDDLE, PhaseName.FINAL
 
 
-def features(t, length=364, **config):
-    cfg = make_config(**config)
-    phases = make_phases(length, cfg.phases) if length is not None else []
-    return team_features(t, length, phases, make_catalog(), cfg)
+def features(t, length=364):
+    phases = make_phases(length, make_config().phases) if length is not None else []
+    return team_features(t, length, phases, make_catalog())
 
 
 # --- counts and timing -------------------------------------------------------------------
@@ -36,8 +35,9 @@ def test_typical_team():
     assert f.category_counts == {"staffing": 4, "staff_wellbeing": 1, "dashboard": 1}
     assert f.pending_at_end == 1
     assert (f.busiest_day.day, f.busiest_day.count) == (3, 2)
-    assert [(g.kind, g.first_quiet_day, g.last_quiet_day) for g in f.longest_gaps] == [
-        (GapKind.BETWEEN, 101, 299), (GapKind.BETWEEN, 4, 99)]
+    assert [(g.kind, g.first_quiet_day, g.last_quiet_day) for g in f.gaps] == [
+        (GapKind.BETWEEN, 101, 299), (GapKind.BETWEEN, 4, 99), (GapKind.BETWEEN, 301, 362),
+        (GapKind.BEFORE_FIRST, 1, 2), (GapKind.AFTER_LAST, 364, 364)]
 
 
 def test_team_without_actions():
@@ -46,7 +46,7 @@ def test_team_without_actions():
     assert f.first_action_day is None and f.last_action_day is None
     assert f.phase_counts == {O: 0, M: 0, F: 0}
     assert f.category_counts == {"staffing": 0, "staff_wellbeing": 0, "dashboard": 0}
-    assert f.longest_gaps == []
+    assert f.gaps == []
     assert f.busiest_day is None
     assert f.pending_at_end == 0
 
@@ -56,16 +56,22 @@ def test_only_dashboard_unlocks():
     assert (f.total_actions, f.decisions, f.active_days) == (2, 0, 0)
     assert f.first_action_day is None
     assert f.phase_counts == {O: 0, M: 0, F: 0}
-    assert f.longest_gaps == []
+    assert f.gaps == []
     assert f.busiest_day is None
     assert f.category_counts["dashboard"] == 2
+    assert [a.purchase_day for a in f.non_decisions] == [1, 2]
+
+
+def test_non_decisions_are_the_actions_left_out_of_the_timing():
+    f = features(team("A", action(1, "unlock_hr_charts"), action(3), action(40, "unlock_hr_charts"),
+                      action(50, "buy_unknown_thing")))
+    assert [(a.purchase_day, a.action_type) for a in f.non_decisions] == [(1, "unlock_hr_charts"),
+                                                                         (40, "unlock_hr_charts")]
 
 
 def test_dashboard_unlocks_do_not_break_quiet_periods():
-    f = features(team("A", action(10), action(50, "unlock_hr_charts"), action(100)), min_length_days=1, top_n=1)
-    assert [(g.first_quiet_day, g.last_quiet_day) for g in f.longest_gaps] == [(101, 364)]
-    f = features(team("A", action(10), action(50, "unlock_hr_charts"), action(100)), min_length_days=80, top_n=5)
-    assert [(g.first_quiet_day, g.last_quiet_day) for g in f.longest_gaps] == [(101, 364), (11, 99)]
+    f = features(team("A", action(10), action(50, "unlock_hr_charts"), action(100)))
+    assert [(g.first_quiet_day, g.last_quiet_day) for g in f.gaps] == [(101, 364), (11, 99), (1, 9)]
 
 
 def test_dashboard_unlocks_do_not_make_the_busiest_day():
@@ -117,7 +123,8 @@ def test_team_stopped_early():
     assert f.last_day_reached == 100
     assert f.phase_days_played == {O: 55, M: 45, F: 0}
     assert f.complete_phases == [O]
-    assert [(g.kind, g.first_quiet_day, g.last_quiet_day) for g in f.longest_gaps] == [(GapKind.BETWEEN, 11, 89)]
+    assert [(g.kind, g.first_quiet_day, g.last_quiet_day) for g in f.gaps] == [
+        (GapKind.BETWEEN, 11, 89), (GapKind.AFTER_LAST, 91, 100), (GapKind.BEFORE_FIRST, 1, 9)]
 
 
 def test_team_stopped_on_the_last_opening_day():
@@ -136,24 +143,24 @@ def test_current_day_unknown_uses_game_length():
     f = features(team("A", action(10), current_day=None))
     assert f.last_day_reached == 364
     assert f.complete_phases == [O, M, F]
-    assert f.longest_gaps[0].last_quiet_day == 364
+    assert f.gaps[0].last_quiet_day == 364
 
 
 def test_game_length_unknown():
-    f = features(team("A", action(10), action(200), current_day=None), length=None, min_length_days=1, top_n=5)
+    f = features(team("A", action(10), action(200), current_day=None), length=None)
     assert f.last_day_reached is None
     assert f.phase_counts == {}
     assert f.phase_days_played == {}
     assert f.complete_phases == []
     # no gap after the last action: the end is unknown
-    assert [g.kind for g in f.longest_gaps] == [GapKind.BETWEEN, GapKind.BEFORE_FIRST]
+    assert [g.kind for g in f.gaps] == [GapKind.BETWEEN, GapKind.BEFORE_FIRST]
 
 
 def test_game_length_unknown_but_current_day_known():
-    f = features(team("A", action(10), current_day=50), length=None, min_length_days=1)
+    f = features(team("A", action(10), current_day=50), length=None)
     assert f.last_day_reached == 50
     assert f.phase_counts == {}
-    assert f.longest_gaps[0].kind == GapKind.AFTER_LAST
+    assert f.gaps[0].kind == GapKind.AFTER_LAST
 
 
 # --- compute_features --------------------------------------------------------------------------

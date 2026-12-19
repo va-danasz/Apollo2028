@@ -3,7 +3,14 @@
 import pytest
 
 from apollo_debrief import settings
-from apollo_debrief.settings import ConfigError, load_action_catalog, load_config, load_schema_map, load_yaml
+from apollo_debrief.settings import (
+    ConfigError,
+    load_action_catalog,
+    load_config,
+    load_rules,
+    load_schema_map,
+    load_yaml,
+)
 
 
 @pytest.fixture
@@ -23,6 +30,19 @@ def test_real_config_files_are_valid():
     assert schema.teams.fields.name, "the team name needs at least one path"
     assert schema.actions.fields.purchase_day, "purchase_day needs at least one path"
     assert catalog.categories
+
+
+def test_real_rules_file_is_valid():
+    rules = load_rules()
+    assert rules.rules, "rules.yaml should have at least one rule"
+
+
+def test_invalid_rules_file_names_the_problem(config_dir):
+    (config_dir / "rules.yaml").write_text(
+        "rules:\n  r:\n    kind: no_decisions\n    section: opening\n    importance: 3\n"
+        "    template: '{team} on day {day}'\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match=r"(?s)config/rules\.yaml is invalid.*\{day\}"):
+        load_rules()
 
 
 def test_real_catalog_has_dashboard_as_non_decision():

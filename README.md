@@ -17,8 +17,9 @@ python3.13 -m venv .venv
 .venv/bin/python main.py --session             # also show the session metadata (short: -s)
 .venv/bin/python main.py --categories          # also show actions per category for each team (short: -c)
 .venv/bin/python main.py --features            # also show the computed features of each team (short: -f)
+.venv/bin/python main.py --rules               # also show the facts found by config/rules.yaml (short: -r)
 ```
-Flags can be combined, e.g. `main.py -w -s -c -f`.
+Flags can be combined, e.g. `main.py -w -s -c -f -r`.
 
 ## Tests
 pytest is installed with the other packages from `requirements.txt`. Run from the project root:
@@ -46,6 +47,7 @@ schema map, catalog and config, so editing `config/` does not change their resul
 | `tests/config/`   | reading the YAML files and their error messages, the config models' rules, the action catalog, issue severities |
 | `tests/loading/`  | reading the export file, value parsing and fallback paths, actions, teams, session-level checks  |
 | `tests/features/` | game length, phases, quiet periods, busiest day, per-team features                               |
+| `tests/rules/`    | rules.yaml validation (kinds, sections, templates), each rule kind, sections of facts, fact order |
 | `tests/render/`   | the printed text (issue lists, session, teams, category table, features)                         |
 | `tests/cli/`      | `main.py` run as a separate program: flags, exit codes, broken config, wrong Python version      |
 
@@ -74,6 +76,10 @@ number of actions still pending at the end. All days are purchase days. Phases, 
 the busiest day count only decisions: categories marked `counts_as_decision: false` in
 `config/actions.yaml` (dashboard unlocks) are left out of them.
 
+With `--rules`: every fact found by the rules in `config/rules.yaml`, in report order (section, then
+importance), each with its evidence (the numbers the report may mention) and the phases it touches.
+No sentences yet: the wording comes from each rule's template in a later step.
+
 With `--categories`: a table with one row per team and the number of actions in each category.
 
 Then one short line per team: name, number of actions and the last day reached out of the game
@@ -94,11 +100,16 @@ Owala (36 actions, first: day 2, last: day 335, reached day 364 of 364, end_reas
 
 ## Configuration
 - `config/config.yaml`: tunable settings: the default export path, the phase boundaries (as fractions
-  of the game length) and what counts as a quiet period.
+  of the game length) and which quiet periods `--features` shows.
 - `config/schema_map.yaml`: where each field is found in the export (session metadata, team name,
   game length, last day reached, end reason, actions).
 - `config/actions.yaml`: the category and readable name of each action type. An action type that is
   not listed there is reported as a warning and counted under "Other". A category can be marked
   `counts_as_decision: false` to leave it out of the timing features.
+- `config/rules.yaml`: the fact rules: what each looks for (its kind and settings), where its facts go in
+  the report, their importance and a plain sentence template. The kinds and their evidence are listed at
+  the top of the file. A template may only use placeholders its kind provides; this is checked at startup.
+  Actions that do not count as a decision (e.g. dashboard unlocks) never break a quiet period; a rule with a
+  `template_with_non_decisions` mentions them when they fall on the fact's days, a rule without one does not.
 
-All three files are checked at startup: a misspelled or missing key stops the program with a short error message.
+All four files are checked at startup: a misspelled or missing key stops the program with a short error message.

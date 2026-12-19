@@ -9,8 +9,9 @@ phases:
   opening_until: 0.15   # 364-day game: days 1-55
   final_from: 0.80      # 364-day game: days 292-364
 
-# Quiet periods: runs of days without any purchase, before the first action (from day 1),
-# between two action days, and after the last action (to the last day the team reached).
-gaps:
-  min_length_days: 21   # days without any purchase; shorter gaps are not quiet periods
+# Quiet periods shown by --features: runs of days without any decision, before the first decision (from day 1),
+# between two decision days, and after the last decision (to the last day the team reached).
+# Actions that do not count as a decision (config/actions.yaml) do not break a quiet period.
+gaps:                   # (the report uses the thresholds in rules.yaml)
+  min_length_days: 21   # days without any decision; shorter gaps are not shown
   top_n: 2              # keep at most this many gaps per team, longest first

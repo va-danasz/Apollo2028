@@ -8,6 +8,7 @@ when the files in config/ are edited (tests/config/ checks those files separatel
 from apollo_debrief.config_models import ActionCatalog, Config, SchemaMap
 from apollo_debrief.issues import DataIssue, IssueCode
 from apollo_debrief.models import Action, LoadedSession, SessionInfo, Team
+from apollo_debrief.rules.kinds import RulesConfig
 
 OMIT = object()  # pass as a field value to leave the key out of the export entirely
 _DEFAULT = object()
@@ -160,3 +161,20 @@ def session(*teams: Team, simulation_days=GAME_DAYS, info: SessionInfo | None = 
 
 def codes(issues: list[DataIssue]) -> list[IssueCode]:
     return [i.code for i in issues]
+
+
+# --- rules (input of the Rules step) ----------------------------------------------
+
+def rule(kind="quiet_period", **settings) -> dict:
+    """One rule entry of rules.yaml, with defaults that make it valid for its kind."""
+    defaults = {
+        "first_decision": {"section": "opening", "min_fraction": 0.05, "template": "{team}: {first_decision_day}"},
+        "no_decisions": {"section": "opening", "template": "{team}"},
+        "quiet_period": {"section": "by_days", "min_length_days": 21,
+                         "template": "{team}: {first_quiet_day}-{last_quiet_day} ({length})"},
+    }[kind]
+    return {"kind": kind, "importance": 3, **defaults, **settings}
+
+
+def make_rules(**rules: dict) -> RulesConfig:
+    return RulesConfig.model_validate({"rules": rules})

@@ -2,7 +2,7 @@
 
 from enum import StrEnum
 
-from pydantic import BaseModel, computed_field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 from apollo_debrief.issues import DataIssue
 
@@ -69,13 +69,16 @@ class Phase(BaseModel):
 
 
 class GapKind(StrEnum):
-    BEFORE_FIRST = "before_first"  # from day 1 to the day before the first action
-    BETWEEN = "between"  # between two consecutive action days
-    AFTER_LAST = "after_last"  # from the day after the last action to the last day the team reached
+    BEFORE_FIRST = "before_first"  # from day 1 to the day before the first decision
+    BETWEEN = "between"  # between two consecutive decision days
+    AFTER_LAST = "after_last"  # from the day after the last decision to the last day the team reached
 
 
 class Gap(BaseModel):
-    """A quiet period: no purchases on any day from first_quiet_day to last_quiet_day (both included)."""
+    """A quiet period: no decisions on any day from first_quiet_day to last_quiet_day (both included).
+
+    Actions that do not count as a decision (e.g. dashboard unlocks) may fall inside it.
+    """
     kind: GapKind
     first_quiet_day: int
     last_quiet_day: int
@@ -112,9 +115,12 @@ class TeamFeatures(BaseModel):
     phase_days_played: dict[PhaseName, int]
     complete_phases: list[PhaseName]  # phases played to their last day, in game order
     category_counts: dict[str, int]  # every catalog category in catalog order, then "other" if used
-    longest_gaps: list[Gap]  # at least gaps.min_length_days long, longest first, at most gaps.top_n
+    gaps: list[Gap]  # every quiet period, longest first (ties: the earlier one first)
     pending_at_end: int | None  # actions still pending when the game ended (Action.pending); None = unknown
     busiest_day: BusiestDay | None  # the earliest day with the most decisions; None = no decisions
+    # Actions that do not count as a decision (e.g. dashboard unlocks), by purchase day. They do not
+    # break quiet periods, but a fact may mention them (template_with_non_decisions in rules.yaml).
+    non_decisions: list[Action]
 
 
 class SessionFeatures(BaseModel):
@@ -122,4 +128,39 @@ class SessionFeatures(BaseModel):
     simulation_days: int | None  # game length used for the phases; None if unknown
     phases: list[Phase]  # in game order; empty if the game length is unknown
     teams: list[TeamFeatures]  # in the same order as LoadedSession.teams
+    issues: list[DataIssue]  # problems found in this step only
+
+
+# --- Rules step --------------------------------------------------------------
+
+class Section(StrEnum):
+    """Where a fact goes in the report. (The questions section is not made of facts.)"""
+    OPENING = "opening"
+    MIDDLE = "middle"
+    FINAL = "final"
+    COMPARE = "compare"  # similar teams and outliers
+
+
+class Fact(BaseModel):
+    """One thing worth saying, found by a rule in config/rules.yaml. Pure data: no wording.
+
+    The sentence is made later from the rule's template (looked up by rule_id). Every number the
+    sentence may contain is in `evidence`, so the final text can be checked against it.
+    """
+    model_config = ConfigDict(frozen=True)
+
+    rule_id: str
+    section: Section  # where it goes in the report
+    teams: tuple[str, ...] = Field(min_length=1)
+    # When it happened: every phase the fact's days touch, in game order; empty if it is not about days.
+    phases: tuple[PhaseName, ...] = ()
+    importance: int  # from the rule (1-5)
+    magnitude: float  # how strong the pattern is (e.g. days of a quiet period); for ordering only, never shown
+    evidence: dict[str, int]  # display-ready (already rounded) numbers the sentence may contain
+    params: dict[str, str] = {}  # other values the sentence may contain (e.g. a category label)
+
+
+class SessionFacts(BaseModel):
+    """Output of the Rules step. Facts are ordered by section, then importance and magnitude (highest first)."""
+    facts: list[Fact]
     issues: list[DataIssue]  # problems found in this step only
