@@ -84,6 +84,7 @@ def make_config(opening_until=0.15, final_from=0.80, min_length_days=21, top_n=2
         "report": {"title": "Test report", "max_facts_per_section": max_facts_per_section,
                    "empty_section": "Nothing here.",
                    "questions": {"total": 3, "from_facts": from_facts, "general": ["G1?", "G2?", "G3?"]}},
+        "validation": {"banned_phrases": ["because", "due to", "best"]},
     })
 
 

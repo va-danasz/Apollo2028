@@ -59,6 +59,11 @@ class IssueCode(StrEnum):
     GAME_LENGTH_UNKNOWN = "game_length_unknown"
     # rules step
     RULE_SKIPPED = "rule_skipped"
+    # validation step: the text of the report
+    REPORT_STRUCTURE = "report_structure"
+    REPORT_TEAM_NAME = "report_team_name"
+    REPORT_NUMBER = "report_number"
+    REPORT_BANNED_PHRASE = "report_banned_phrase"
 
 
 SEVERITY: dict[IssueCode, Severity] = {
@@ -96,6 +101,12 @@ SEVERITY: dict[IssueCode, Severity] = {
     IssueCode.GAME_LENGTH_UNKNOWN: Severity.ERROR,
 
     IssueCode.RULE_SKIPPED: Severity.WARNING,  # a rule needs data that is missing (e.g. the game length)
+
+    # the report is still saved, but should not be used before this is fixed (usually a template in config/)
+    IssueCode.REPORT_STRUCTURE: Severity.ERROR,
+    IssueCode.REPORT_TEAM_NAME: Severity.ERROR,
+    IssueCode.REPORT_NUMBER: Severity.ERROR,
+    IssueCode.REPORT_BANNED_PHRASE: Severity.ERROR,
 }
 
 _missing = set(IssueCode) - set(SEVERITY)

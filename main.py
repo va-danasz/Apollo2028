@@ -55,6 +55,7 @@ from apollo_debrief.settings import (  # noqa: E402
     load_schema_map,
 )
 from apollo_debrief.store.save import save_report  # noqa: E402
+from apollo_debrief.validation.validate import validate_report  # noqa: E402
 
 
 def parse_args() -> argparse.Namespace:
@@ -144,9 +145,10 @@ def main():
     features = compute_features(session, catalog, config)
     facts = evaluate_rules(features, rules, catalog)
     report = build_report(facts, rules, config.report)
+    problems = validate_report(report, [t.name for t in session.teams], config)
 
-    print(render_issues(session.issues + features.issues + facts.issues, show_warnings=args.warnings, show_info=args.info,
-                        color=use_color(sys.stdout)))
+    print(render_issues(session.issues + features.issues + facts.issues + problems, show_warnings=args.warnings,
+                        show_info=args.info, color=use_color(sys.stdout)))
     print()
     if args.session:
         print(render_session(session))
@@ -166,7 +168,6 @@ def main():
             print()
 
     markdown = to_markdown(report, config.report)
-    print(markdown)
     output_dir = args.output if args.output else ROOT / config.output_dir
     try:
         metadata = ReportMetadata(created_at=datetime.now().astimezone().replace(microsecond=0),
@@ -175,7 +176,7 @@ def main():
         report_path = save_report(markdown, metadata, output_dir)
     except OSError as e:
         fail(IssueCode.REPORT_NOT_SAVED, f"The report could not be saved in {output_dir}: {e}")
-    print(f"Report saved: {report_path}")
+    print(f"Report saved: {report_path.resolve()}")
 
 
 if __name__ == "__main__":

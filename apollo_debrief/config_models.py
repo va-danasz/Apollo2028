@@ -63,12 +63,18 @@ class ReportConfig(_Strict):
     questions: QuestionsConfig
 
 
+class ValidationConfig(_Strict):
+    # whole words, upper or lower case; not blank
+    banned_phrases: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]]
+
+
 class Config(_Strict):
     fallback_export_path: Path  # relative to the project root
     output_dir: Path  # relative to the project root
     phases: PhasesConfig
     gaps: GapsConfig
     report: ReportConfig
+    validation: ValidationConfig
 
 
 # --- schema_map.yaml -------------------------------------------------------

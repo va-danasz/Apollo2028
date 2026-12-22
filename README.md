@@ -51,6 +51,7 @@ schema map, catalog and config, so editing `config/` does not change their resul
 | `tests/features/` | game length, phases, quiet periods, busiest day, per-team features                               |
 | `tests/rules/`    | rules.yaml validation (kinds, sections, templates), each rule kind, sections of facts, fact order |
 | `tests/report/`   | picking the facts, filling the templates, the Markdown report                                    |
+| `tests/validation/` | checking the text: sections, team names, numbers, banned phrases                               |
 | `tests/store/`    | saving the report and its metadata, never overwriting                                            |
 | `tests/render/`   | the printed text (issue lists, session, teams, category table, features)                         |
 | `tests/cli/`      | `main.py` run as a separate program: flags, exit codes, broken config, wrong Python version      |
@@ -86,7 +87,8 @@ The report uses only some of these facts (see below).
 
 With `--categories`: a table with one row per team and the number of actions in each category.
 
-Last comes the **debrief report**, in Markdown, with the sections Opening, Middle game, Final stretch and
+The last line is the full path of the saved **debrief report**; the report itself is not printed. It is a
+Markdown file with the sections Opening, Middle game, Final stretch and
 Similar teams and outliers, and Questions for the debrief. Each section has the most important facts, at most one per team, written with
 the templates in `config/rules.yaml`. A section without facts gets one neutral sentence. The
 comparison section names teams that used a much larger share of their decisions on one category than the others.
@@ -95,7 +97,13 @@ At the end are three **questions for the debrief**. At most two are about a fact
 its rule in `config/rules.yaml`; at most one per rule and per team), the rest are general questions from
 `config/config.yaml`.
 
-The report is also saved in `output/` (`output_dir` in `config/config.yaml`, or `--output`), as
+The text is checked before it is saved: every section and question is there, each sentence names the team(s) its
+fact is about and no other team, every number is in the evidence of that fact, and none of the `banned_phrases` in
+`config/config.yaml` (causes, praise, criticism) is used. A problem is listed as an error at the top, such as
+`[report_number]`; the report is still saved, but should not be used until the template or question in `config/` is
+fixed. The check cannot see everything (e.g. two numbers swapped), so read the report before using it.
+
+The report is saved in `output/` (`output_dir` in `config/config.yaml`, or `--output`), as
 `<export name>_<date>_<time>.md`. Next to it, a `.json` file with the same name says how it was made: time,
 export file, fingerprints (hashes) of the export and of the config files, and the model (`template`: no LLM
 was used). Earlier reports are never overwritten. `output/` is not in git, because reports contain real team names.
@@ -116,7 +124,8 @@ Owala (36 actions, first: day 2, last: day 335, reached day 364 of 364, end_reas
 ## Configuration
 - `config/config.yaml`: tunable settings: the default export path, the output folder, the phase boundaries (as fractions
   of the game length), which quiet periods `--features` shows, and the report's title, number of facts per
-  section, sentence for empty sections and general questions.
+  section, sentence for empty sections and general questions,
+  and the phrases the report may not use.
 - `config/schema_map.yaml`: where each field is found in the export (session metadata, team name,
   game length, last day reached, end reason, actions).
 - `config/actions.yaml`: the category and readable name of each action type. An action type that is

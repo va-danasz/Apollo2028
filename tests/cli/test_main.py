@@ -78,7 +78,7 @@ def project_copy(tmp_path):
 
 # --- normal runs ----------------------------------------------------------------------------
 
-def test_default_output(export_file):
+def test_default_output(export_file, output_dir):
     result = run(export_file)
     assert result.returncode == 0, result.stderr
     lines = result.stdout.splitlines()
@@ -87,6 +87,9 @@ def test_default_output(export_file):
     assert lines[2].startswith("Info: 2 (run with --info")  # one pending action, one team not finished
     assert not any(line.startswith("Alpha (") for line in lines)  # the teams' actions: only with --actions
     assert result.stderr == ""
+    assert lines[3] == "" and lines[4].startswith("Report saved: ") and len(lines) == 5  # the report itself is not printed
+    report, = output_dir.glob("*.md")
+    lines = report.read_text(encoding="utf-8").splitlines()
     headings = [line for line in lines if line.startswith("#")]
     assert headings[1:] == ["## Opening", "## Middle game", "## Final stretch", "## Similar teams and outliers",
                             "## Questions for the debrief"]
@@ -167,7 +170,6 @@ def test_report_is_saved_with_metadata(export_file, output_dir):
     meta_file, = output_dir.glob("*.json")
     assert result.stdout.endswith(f"\nReport saved: {report}\n")
     assert re.fullmatch(r"export_\d{4}-\d\d-\d\d_\d{6}", report.stem)
-    assert report.read_text(encoding="utf-8") in result.stdout
     meta = json.loads(meta_file.read_text(encoding="utf-8"))
     assert meta["export_file"] == "export.json"
     assert meta["export_hash"] == files_hash(export_file)
@@ -180,12 +182,30 @@ def test_default_output_folder_is_in_the_project(project_copy, export_file):
     assert len(list((project_copy / "output").glob("*.md"))) == 1
 
 
+def test_invalid_report_is_an_error_but_is_saved(project_copy, export_file, output_dir):
+    rules = project_copy / "config" / "rules.yaml"
+    text = rules.read_text(encoding="utf-8")
+    rules.write_text(text.replace("{team} made no decisions from", "{team} failed to decide from"), encoding="utf-8")
+    result = run(export_file, main=project_copy / "main.py")
+    assert result.returncode == 0, result.stderr
+    assert not result.stdout.startswith("Errors: 0")
+    assert "ERROR [report_banned_phrase] Middle game: banned phrase 'failed' in \"Alpha" in result.stdout
+    assert len(list(output_dir.glob("*.md"))) == 1
+
+
+def test_saved_path_is_absolute(export_file):
+    result = run(export_file, "-o", "sub/../here", cwd=export_file.parent, default_output=True)
+    assert result.returncode == 0, result.stderr
+    saved = Path(result.stdout.splitlines()[-1].removeprefix("Report saved: "))
+    assert saved.is_absolute() and saved.is_file()
+    assert saved.parent == (export_file.parent / "here").resolve()
+
+
 def test_report_cannot_be_saved(export_file, output_dir):
     output_dir.write_text("a file, not a folder", encoding="utf-8")
     result = run(export_file)
     assert result.returncode == 1
     assert "ERROR [report_not_saved]" in result.stderr
-    assert "## Opening" in result.stdout  # the report is still shown
     assert "Report saved" not in result.stdout
 
 
@@ -291,3 +311,4 @@ def test_real_export_runs(path):
     result = run(path, "-s", "-c", "-f", "-a", "-r")
     assert result.returncode == 0, result.stderr
     assert result.stdout.startswith("Errors: ")
+    assert "[report_" not in result.stdout  # the text passes the validation

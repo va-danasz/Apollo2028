@@ -6,7 +6,8 @@ The pipeline steps, in the order main.py runs them (each step uses only the resu
     2. features/  LoadedSession     -> SessionFeatures  (timing and mix of each team's actions)
     3. rules/     SessionFeatures   -> SessionFacts     (what may be said, with evidence)
     4. report/    SessionFacts      -> Report           (what is said, in sentences) -> Markdown
-    5. store/     Markdown          -> output/          (the saved report and its metadata)
+    5. validation/  Report          -> issues           (does the text match the facts?)
+    6. store/     Markdown          -> output/          (the saved report and its metadata)
 
 Shared by the steps: models.py (the data passed between them), issues.py (data problems),
 config_models.py and settings.py (the files in config/), english_text.py (text helpers),

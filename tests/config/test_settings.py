@@ -15,6 +15,8 @@ from apollo_debrief.settings import (
     load_yaml,
 )
 
+from apollo_debrief.validation.validate import check_text
+
 
 @pytest.fixture
 def config_dir(tmp_path, monkeypatch):
@@ -52,6 +54,16 @@ def test_real_catalog_has_dashboard_as_non_decision():
     catalog = load_action_catalog()
     assert catalog.counts_as_decision("dashboard") is False
     assert catalog.counts_as_decision("staffing") is True
+
+
+def test_real_texts_have_no_banned_phrases():
+    config = load_config()
+    texts = [config.report.title, config.report.empty_section, *config.report.questions.general]
+    for r in load_rules().rules.values():
+        texts += [t for t in (r.template, r.template_with_non_decisions, r.question) if t]
+    for text in texts:
+        found = [p for code, p in check_text(text, None, [], config.validation.banned_phrases)]
+        assert found == [], text
 
 
 # --- YAML parsing ---------------------------------------------------------------
@@ -115,6 +127,7 @@ def test_misspelled_key_is_refused(config_dir):
         "gaps: {min_length_days: 21, top_n: 2}\n"
         "report: {title: T, max_facts_per_section: 1, empty_section: E, "
         "questions: {total: 1, from_facts: 0, general: [Q]}}\n"
+        "validation: {banned_phrases: []}\n"
         "gap: {min_length_days: 21}\n",  # extra, misspelled key
         encoding="utf-8")
     with pytest.raises(ConfigError, match=r"(?s)config/config\.yaml is invalid.*\ngap\n"):
@@ -140,7 +153,8 @@ def test_valid_minimal_files(config_dir):
         "phases: {opening_until: 0.1, final_from: 0.9}\n"
         "gaps: {min_length_days: 1, top_n: 1}\n"
         "report: {title: T, max_facts_per_section: 1, empty_section: E, "
-        "questions: {total: 1, from_facts: 0, general: [Q]}}\n", encoding="utf-8")
+        "questions: {total: 1, from_facts: 0, general: [Q]}}\n"
+        "validation: {banned_phrases: []}\n", encoding="utf-8")
     (config_dir / "schema_map.yaml").write_text(
         "session: {fields: {}}\n"
         "teams: {path: players, fields: {name: [n]}}\n"

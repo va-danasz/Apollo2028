@@ -33,3 +33,39 @@ report:
       - How did your team decide when to act and when to wait?
       - How did your team divide its attention between the four aims of the game?
       - Which moment of the game would you like to look back on together?
+
+# Checks on the finished text (sentences and questions).
+validation:
+  # Not allowed in the report: causes, praise and criticism. Whole words, upper or lower case; every form
+  # has to be listed. Team names and category labels may contain them.
+  banned_phrases:
+    # causes
+    - because
+    - due to
+    - caused
+    - led to
+    - resulted in
+    - as a result
+    - therefore
+    - thanks to
+    # praise
+    - good
+    - great
+    - best
+    - better
+    - excellent
+    - impressive
+    - successful
+    - successfully
+    # criticism
+    - bad
+    - poor
+    - poorly
+    - worse
+    - worst
+    - failed
+    - failure
+    - mistake
+    - mistakes
+    - unfortunately
+    - should have
