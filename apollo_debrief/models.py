@@ -180,9 +180,16 @@ class ReportSection(BaseModel):
     statements: list[Statement]  # most important first; empty if there is nothing to say
 
 
+class Question(BaseModel):
+    """One question for the group."""
+    text: str  # plain text, not Markdown
+    fact: Fact | None = None  # the fact it is about; None = a general question
+
+
 class Report(BaseModel):
     """Output of the Report step."""
     sections: list[ReportSection]  # every Section, in report order
+    questions: list[Question]
 
 
 # --- Store step --------------------------------------------------------------

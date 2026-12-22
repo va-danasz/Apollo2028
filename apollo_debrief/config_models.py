@@ -5,8 +5,9 @@ instead of silently producing empty values.
 """
 
 from pathlib import Path
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, StringConstraints, model_validator
 
 OTHER_CATEGORY = "other"  # category of action types missing from actions.yaml
 OTHER_CATEGORY_LABEL = "Other"
@@ -35,10 +36,31 @@ class GapsConfig(_Strict):
     top_n: int = Field(ge=1)
 
 
+# General questions are used as they are: no {placeholders}.
+PlainText = Annotated[str, StringConstraints(pattern=r"^[^{}]+$")]
+
+
+class QuestionsConfig(_Strict):
+    """The questions at the end of the report."""
+    total: int = Field(ge=1)
+    from_facts: int = Field(ge=0)  # at most this many are about a fact in the report; the rest are general
+    general: list[PlainText]
+
+    @model_validator(mode="after")
+    def _enough(self):
+        if self.from_facts > self.total:
+            raise ValueError("from_facts must not be larger than total")
+        if len(self.general) < self.total:
+            raise ValueError(f"general needs at least {self.total} questions (total), "
+                             "for a report without facts to ask about")
+        return self
+
+
 class ReportConfig(_Strict):
     title: str = Field(min_length=1)
     max_facts_per_section: int = Field(ge=1)
     empty_section: str = Field(min_length=1)  # the sentence for a section without facts
+    questions: QuestionsConfig
 
 
 class Config(_Strict):

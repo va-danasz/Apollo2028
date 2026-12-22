@@ -87,9 +87,13 @@ The report uses only some of these facts (see below).
 With `--categories`: a table with one row per team and the number of actions in each category.
 
 Last comes the **debrief report**, in Markdown, with the sections Opening, Middle game, Final stretch and
-Similar teams and outliers. Each section has the most important facts, at most one per team, written with
+Similar teams and outliers, and Questions for the debrief. Each section has the most important facts, at most one per team, written with
 the templates in `config/rules.yaml`. A section without facts gets one neutral sentence. No rule compares
-teams yet, so the last section is always empty; the questions section is still to come.
+teams yet, so that section is always empty.
+
+At the end are three **questions for the debrief**. At most two are about a fact in the report (the `question` of
+its rule in `config/rules.yaml`; at most one per rule and per team), the rest are general questions from
+`config/config.yaml`.
 
 The report is also saved in `output/` (`output_dir` in `config/config.yaml`, or `--output`), as
 `<export name>_<date>_<time>.md`. Next to it, a `.json` file with the same name says how it was made: time,
@@ -112,7 +116,7 @@ Owala (36 actions, first: day 2, last: day 335, reached day 364 of 364, end_reas
 ## Configuration
 - `config/config.yaml`: tunable settings: the default export path, the output folder, the phase boundaries (as fractions
   of the game length), which quiet periods `--features` shows, and the report's title, number of facts per
-  section and sentence for empty sections.
+  section, sentence for empty sections and general questions.
 - `config/schema_map.yaml`: where each field is found in the export (session metadata, team name,
   game length, last day reached, end reason, actions).
 - `config/actions.yaml`: the category and readable name of each action type. An action type that is

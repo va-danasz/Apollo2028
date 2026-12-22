@@ -88,7 +88,10 @@ def test_default_output(export_file):
     assert not any(line.startswith("Alpha (") for line in lines)  # the teams' actions: only with --actions
     assert result.stderr == ""
     headings = [line for line in lines if line.startswith("#")]
-    assert headings[1:] == ["## Opening", "## Middle game", "## Final stretch", "## Similar teams and outliers"]
+    assert headings[1:] == ["## Opening", "## Middle game", "## Final stretch", "## Similar teams and outliers",
+                            "## Questions for the debrief"]
+    questions = lines[lines.index("## Questions for the debrief"):]
+    assert sum(line.startswith("- ") and line.endswith("?") for line in questions) == 3
     assert headings[0].startswith("# ")
     # from the real rules.yaml: Alpha decided on days 5, 120 and 363
     assert any(line.startswith("- Alpha ") for line in lines[lines.index("## Middle game"):])

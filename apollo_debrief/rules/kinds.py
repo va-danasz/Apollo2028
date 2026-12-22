@@ -71,6 +71,9 @@ class RuleBase(BaseModel):
     # a decision fall on the fact's days, so the sentence can mention them. Without it they are not mentioned.
     template_with_non_decisions: str | None = Field(default=None, min_length=1)
 
+    # Optional: an open, neutral question about the fact, for the end of the report. Same placeholders as `template`.
+    question: str | None = Field(default=None, min_length=1)
+
     EVIDENCE_KEYS: ClassVar[frozenset[str]]  # every key a Finding's evidence has (see also evidence_keys)
     HAS_DAYS: ClassVar[bool]  # findings carry days (needed for section: by_days)
     NEEDS_GAME_LENGTH: ClassVar[bool] = False
@@ -86,6 +89,8 @@ class RuleBase(BaseModel):
             raise ValueError(f"template_with_non_decisions needs a kind about days; '{self.kind}' is not")
         allowed = self.evidence_keys | {self.TEAM_PLACEHOLDER}
         self._check_placeholders("template", self.template, allowed)
+        if self.question is not None:
+            self._check_placeholders("question", self.question, allowed)
         if self.template_with_non_decisions is not None:
             self._check_placeholders("template_with_non_decisions", self.template_with_non_decisions,
                                      allowed | NON_DECISION_PARAMS)

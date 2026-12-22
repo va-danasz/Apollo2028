@@ -3,7 +3,7 @@
 import pytest
 
 from apollo_debrief.features.compute import compute_features
-from apollo_debrief.models import Fact, Report, ReportSection, Section, SessionFacts, Statement
+from apollo_debrief.models import Fact, Question, Report, ReportSection, Section, SessionFacts, Statement
 from apollo_debrief.report.build import build_report
 from apollo_debrief.report.markdown import SECTION_TITLES, escape, to_markdown
 from apollo_debrief.report.select import select_facts
@@ -102,6 +102,17 @@ def test_build_report_from_a_session():
     assert [x.text for x in opening] == ["B started on day 50.", "C started on day 40."]
     assert opening[0].fact == facts.facts[0]
     assert all(x.statements == [] for x in report.sections[1:])
+    assert [q.text for q in report.questions] == ["G1?", "G2?", "G3?"]  # the rule has no question
+
+
+def test_build_report_asks_only_about_facts_in_the_report():
+    rules = make_rules(late=rule("first_decision", importance=5, template="{team}"),
+                       quiet=rule(section="opening", question="{team}?"))
+    s = session(team("A", action(30), action(60)), team("B", action(1), action(40)))
+    config = make_config(max_facts_per_section=1)
+    facts = evaluate_rules(compute_features(s, make_catalog(), config), rules, make_catalog())
+    assert {f.rule_id for f in facts.facts} == {"late", "quiet"}
+    assert [q.text for q in build_report(facts, rules, config.report).questions] == ["G1?", "G2?", "G3?"]
 
 
 def test_build_report_without_facts():
@@ -118,11 +129,13 @@ def test_every_section_has_a_title():
 def test_markdown():
     statements = [Statement(text=t, fact=fact()) for t in ("One.", "*Two*.")]
     report = Report(sections=[ReportSection(section=Section.OPENING, statements=statements),
-                              ReportSection(section=Section.COMPARE, statements=[])])
+                              ReportSection(section=Section.COMPARE, statements=[])],
+                    questions=[Question(text="Why _now_?"), Question(text="And then?")])
     assert to_markdown(report, make_config().report) == (
         "# Test report\n\n"
         "## Opening\n\n- One.\n- \\*Two\\*.\n\n"
-        "## Similar teams and outliers\n\nNothing here.\n")
+        "## Similar teams and outliers\n\nNothing here.\n\n"
+        "## Questions for the debrief\n\n- Why \\_now\\_?\n- And then?\n")
 
 
 @pytest.mark.parametrize("text, expected", [

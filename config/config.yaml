@@ -25,3 +25,11 @@ report:
   title: Debrief of the teams' actions
   max_facts_per_section: 3   # the most important facts are used, at most one per team in each section
   empty_section: There is nothing specific to report here.   # shown in a section without facts
+  # Questions at the end of the report: open and neutral, no praise or criticism.
+  questions:
+    total: 3
+    from_facts: 2   # at most this many are about a fact in the report (see `question` in rules.yaml)
+    general:        # fill the remaining places, in this order; at least `total` of them
+      - How did your team decide when to act and when to wait?
+      - How did your team divide its attention between the four aims of the game?
+      - Which moment of the game would you like to look back on together?

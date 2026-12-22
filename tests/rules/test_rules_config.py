@@ -178,3 +178,16 @@ def test_rules_are_frozen():
     r = make_rules(a=rule("no_decisions")).rules["a"]
     with pytest.raises(ValidationError):
         r.importance = 5
+
+
+# --- question -----------------------------------------------------------------------------------
+
+def test_question_is_optional():
+    assert make_rules(r=rule()).rules["r"].question is None
+    assert make_rules(r=rule(question="{team}, {length}?")).rules["r"].question == "{team}, {length}?"
+
+
+@pytest.mark.parametrize("question", ["{day}?", "{non_decision_labels}?", "{team!r}?", ""])
+def test_question_invalid(question):
+    with pytest.raises(ValidationError, match="question|placeholder"):
+        make_rules(r=rule(question=question))

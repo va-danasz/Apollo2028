@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from apollo_debrief.config_models import OTHER_CATEGORY, ActionCatalog, GapsConfig, PhasesConfig, ReportConfig, SchemaMap
+from apollo_debrief.config_models import OTHER_CATEGORY, ActionCatalog, GapsConfig, PhasesConfig, QuestionsConfig, ReportConfig, SchemaMap
 from builders import CATALOG_DICT, SCHEMA_DICT, make_catalog
 
 
@@ -39,10 +39,26 @@ def test_gaps_minimum_values():
 
 @pytest.mark.parametrize("bad", [{"max_facts_per_section": 0}, {"title": ""}, {"empty_section": ""}])
 def test_report_invalid(bad):
-    valid = {"title": "T", "max_facts_per_section": 1, "empty_section": "E"}
+    valid = {"title": "T", "max_facts_per_section": 1, "empty_section": "E",
+             "questions": {"total": 1, "from_facts": 0, "general": ["Q?"]}}
     ReportConfig.model_validate(valid)
     with pytest.raises(ValidationError):
         ReportConfig.model_validate({**valid, **bad})
+
+
+@pytest.mark.parametrize("bad, message", [
+    ({"total": 0}, "total"),
+    ({"from_facts": -1}, "from_facts"),
+    ({"from_facts": 3}, "larger than total"),
+    ({"general": ["A?"]}, "at least 2"),
+    ({"general": ["A?", ""]}, "general"),
+    ({"general": ["A?", "What about {team}?"]}, "general"),  # would be printed as it is
+])
+def test_questions_invalid(bad, message):
+    valid = {"total": 2, "from_facts": 2, "general": ["A?", "B?"]}
+    QuestionsConfig.model_validate(valid)
+    with pytest.raises(ValidationError, match=message):
+        QuestionsConfig.model_validate({**valid, **bad})
 
 
 # --- schema map ------------------------------------------------------------------

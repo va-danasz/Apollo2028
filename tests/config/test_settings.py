@@ -113,7 +113,8 @@ def test_misspelled_key_is_refused(config_dir):
         "fallback_export_path: x.json\noutput_dir: out\n"
         "phases: {opening_until: 0.15, final_from: 0.8}\n"
         "gaps: {min_length_days: 21, top_n: 2}\n"
-        "report: {title: T, max_facts_per_section: 1, empty_section: E}\n"
+        "report: {title: T, max_facts_per_section: 1, empty_section: E, "
+        "questions: {total: 1, from_facts: 0, general: [Q]}}\n"
         "gap: {min_length_days: 21}\n",  # extra, misspelled key
         encoding="utf-8")
     with pytest.raises(ConfigError, match=r"(?s)config/config\.yaml is invalid.*\ngap\n"):
@@ -138,7 +139,8 @@ def test_valid_minimal_files(config_dir):
         "fallback_export_path: data/x.json\noutput_dir: out\n"
         "phases: {opening_until: 0.1, final_from: 0.9}\n"
         "gaps: {min_length_days: 1, top_n: 1}\n"
-        "report: {title: T, max_facts_per_section: 1, empty_section: E}\n", encoding="utf-8")
+        "report: {title: T, max_facts_per_section: 1, empty_section: E, "
+        "questions: {total: 1, from_facts: 0, general: [Q]}}\n", encoding="utf-8")
     (config_dir / "schema_map.yaml").write_text(
         "session: {fields: {}}\n"
         "teams: {path: players, fields: {name: [n]}}\n"
