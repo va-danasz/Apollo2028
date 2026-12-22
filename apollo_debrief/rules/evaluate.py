@@ -67,7 +67,7 @@ def evaluate_rules(features: SessionFeatures, rules: RulesConfig, catalog: Actio
             issues.append(DataIssue(code=IssueCode.RULE_SKIPPED,
                                     message=f"rule '{rule_id}' was not evaluated: the game length is unknown"))
             continue
-        facts += [_fact(rule_id, rule, finding, features, catalog) for finding in rule.evaluate(features)]
+        facts += [_fact(rule_id, rule, finding, features, catalog) for finding in rule.evaluate(features, catalog)]
 
     team_order = {t.team: i for i, t in enumerate(features.teams)}
     facts.sort(key=lambda f: (SECTION_ORDER.index(f.section), -f.importance, -f.magnitude, f.rule_id,
@@ -76,10 +76,11 @@ def evaluate_rules(features: SessionFeatures, rules: RulesConfig, catalog: Actio
 
 
 def _fact(rule_id: str, rule, finding: Finding, features: SessionFeatures, catalog: ActionCatalog) -> Fact:
-    evidence, params = dict(finding.evidence), {}
+    evidence, params = dict(finding.evidence), dict(finding.params)
     if rule.HAS_DAYS:
         team = next(t for t in features.teams if t.team == finding.team)
-        evidence[NON_DECISION_COUNT], params = non_decisions_on(finding.days, team, catalog)
+        evidence[NON_DECISION_COUNT], names = non_decisions_on(finding.days, team, catalog)
+        params |= names
     has_days = finding.days is not None and features.phases
     if rule.section == BY_DAYS:
         section = section_by_days(finding.days, features.phases, rule.effective_span_policy)

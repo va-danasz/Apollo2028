@@ -25,6 +25,7 @@ def test_typical_team():
     assert f.team == "A"
     assert f.total_actions == 6
     assert f.decisions == 5  # the dashboard unlock is not a decision
+    assert f.decision_days == [3, 3, 100, 300, 363]
     assert f.active_days == 4  # 3, 100, 300, 363
     assert (f.first_action_day, f.last_action_day) == (3, 363)
     assert f.last_day_reached == 364

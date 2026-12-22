@@ -105,6 +105,7 @@ class TeamFeatures(BaseModel):
     team: str
     total_actions: int  # every action
     decisions: int  # actions that count as a decision
+    decision_days: list[int]  # the day of each decision, in order; a day with two decisions is there twice
     active_days: int  # number of distinct days with at least one decision
     first_action_day: int | None  # None = no decisions
     last_action_day: int | None

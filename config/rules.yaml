@@ -12,7 +12,7 @@
 #       importance: 3          # 1-5; higher = more likely to be picked for the report
 #       template: "..."        # the sentence; {team} and the kind's evidence can be used as placeholders
 #       template_with_non_decisions: "..."
-#                              # optional, only for kinds about days (first_decision, quiet_period):
+#                              # optional, only for kinds about days (first_decision, quiet_period, busy_period):
 #                              # used instead of template when actions that do not count as a decision
 #                              # (counts_as_decision: false in actions.yaml, e.g. dashboard unlocks) fall
 #                              # on the fact's days. Leave it out to not mention such actions at all.
@@ -34,6 +34,17 @@
 #                   settings: min_length_days, gap_kinds: list of between | before_first | after_last
 #                   (default [between]); after_last is used only for teams that played to the end.
 #                   evidence: first_quiet_day, last_quiet_day, length
+#   busy_period     the window_days days in a row with the team's most decisions, if at least min_decisions.
+#                   At most one per team; its days run from the first to the last decision in the window.
+#                   settings: window_days, min_decisions
+#                   evidence: first_busy_day, last_busy_day, decisions_in_period, decisions (in the whole game)
+#   category_outlier  a category took up a much larger share of the team's decisions than of the other
+#                   teams' decisions. Compared with the median (middle value) of the others; only teams that
+#                   played the whole game, and only with at least 3 of them.
+#                   settings: min_difference (percentage points above the others), min_count (the team's
+#                   decisions in the category)
+#                   evidence: category_decisions, decisions (in the whole game), share and others_share (in %)
+#                   also: {category}, the category's label
 #
 # Templates describe what a team did, never why, without praise or criticism.
 
@@ -72,3 +83,21 @@ rules:
     template: "{team} made no decisions in its last {length} days, from day {first_quiet_day} to day {last_quiet_day}."
     template_with_non_decisions: "{team} made no decisions in its last {length} days, from day {first_quiet_day} to day {last_quiet_day}. Its only actions in that time were: {non_decision_labels}."
     question: "How did {team} approach the last {length} days of the game?"
+
+  busy_period:
+    kind: busy_period
+    section: by_days
+    importance: 4         # before the quiet periods, so the report is not only about what teams did not do
+    window_days: 30
+    min_decisions: 8
+    template: "{team} made {decisions_in_period} of its {decisions} decisions between day {first_busy_day} and day {last_busy_day}."
+    question: "What was happening for {team} between day {first_busy_day} and day {last_busy_day}?"
+
+  category_focus:
+    kind: category_outlier
+    section: compare
+    importance: 3
+    min_difference: 15
+    min_count: 3
+    template: "{team} used {share}% of its decisions on {category} ({category_decisions} of {decisions}). For the other teams, the typical share was {others_share}%."
+    question: "What was {team} aiming for with its decisions on {category}?"

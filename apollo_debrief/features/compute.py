@@ -120,6 +120,7 @@ def team_features(team: Team, length: int | None, phases: list[Phase], catalog: 
         team=team.name,
         total_actions=len(team.actions),
         decisions=len(days),
+        decision_days=sorted(days),
         active_days=len(per_day),
         first_action_day=min(days, default=None),
         last_action_day=max(days, default=None),

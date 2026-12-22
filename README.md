@@ -88,8 +88,8 @@ With `--categories`: a table with one row per team and the number of actions in 
 
 Last comes the **debrief report**, in Markdown, with the sections Opening, Middle game, Final stretch and
 Similar teams and outliers, and Questions for the debrief. Each section has the most important facts, at most one per team, written with
-the templates in `config/rules.yaml`. A section without facts gets one neutral sentence. No rule compares
-teams yet, so that section is always empty.
+the templates in `config/rules.yaml`. A section without facts gets one neutral sentence. The
+comparison section names teams that used a much larger share of their decisions on one category than the others.
 
 At the end are three **questions for the debrief**. At most two are about a fact in the report (the `question` of
 its rule in `config/rules.yaml`; at most one per rule and per team), the rest are general questions from

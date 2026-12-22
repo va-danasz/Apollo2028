@@ -8,13 +8,16 @@ change together.
 To add a kind: subclass RuleBase, set `kind`, the ClassVars and `evaluate`, and add it to RuleSpec.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
+from fractions import Fraction
+from statistics import median
 from string import Formatter
 from typing import Annotated, ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from apollo_debrief.config_models import ActionCatalog
 from apollo_debrief.features.compute import round_half_up
 from apollo_debrief.models import GapKind, PhaseName, Section, SessionFeatures
 
@@ -43,6 +46,7 @@ class Finding:
     evidence: dict[str, int]
     magnitude: float  # for ordering only
     days: tuple[int, int] | None = None  # first and last day the finding is about (both included)
+    params: dict[str, str] = field(default_factory=dict)  # other values for the sentence, e.g. a category label
 
 
 def template_fields(template: str) -> set[str]:
@@ -75,6 +79,7 @@ class RuleBase(BaseModel):
     question: str | None = Field(default=None, min_length=1)
 
     EVIDENCE_KEYS: ClassVar[frozenset[str]]  # every key a Finding's evidence has (see also evidence_keys)
+    PARAM_KEYS: ClassVar[frozenset[str]] = frozenset()  # every key a Finding's params have
     HAS_DAYS: ClassVar[bool]  # findings carry days (needed for section: by_days)
     NEEDS_GAME_LENGTH: ClassVar[bool] = False
     TEAM_PLACEHOLDER: ClassVar[str] = "team"  # "teams" for kinds whose facts are about several teams
@@ -87,7 +92,7 @@ class RuleBase(BaseModel):
             raise ValueError(f"span_policy is used only with section: {BY_DAYS}")
         if self.template_with_non_decisions is not None and not self.HAS_DAYS:
             raise ValueError(f"template_with_non_decisions needs a kind about days; '{self.kind}' is not")
-        allowed = self.evidence_keys | {self.TEAM_PLACEHOLDER}
+        allowed = self.evidence_keys | self.PARAM_KEYS | {self.TEAM_PLACEHOLDER}
         self._check_placeholders("template", self.template, allowed)
         if self.question is not None:
             self._check_placeholders("question", self.question, allowed)
@@ -112,7 +117,7 @@ class RuleBase(BaseModel):
     def effective_span_policy(self) -> SpanPolicy:
         return self.span_policy or SpanPolicy.MAJORITY
 
-    def evaluate(self, features: SessionFeatures) -> list[Finding]:
+    def evaluate(self, features: SessionFeatures, catalog: ActionCatalog) -> list[Finding]:
         raise NotImplementedError
 
 
@@ -128,7 +133,7 @@ class FirstDecisionRule(RuleBase):
     HAS_DAYS = True
     NEEDS_GAME_LENGTH = True
 
-    def evaluate(self, features: SessionFeatures) -> list[Finding]:
+    def evaluate(self, features: SessionFeatures, catalog: ActionCatalog) -> list[Finding]:
         after = max(1, round_half_up(self.min_fraction * features.simulation_days))
         return [Finding(team=t.team, evidence={"first_decision_day": t.first_action_day},
                         magnitude=t.first_action_day, days=(1, t.first_action_day - 1))
@@ -142,7 +147,7 @@ class NoDecisionsRule(RuleBase):
     EVIDENCE_KEYS = frozenset()
     HAS_DAYS = False
 
-    def evaluate(self, features: SessionFeatures) -> list[Finding]:
+    def evaluate(self, features: SessionFeatures, catalog: ActionCatalog) -> list[Finding]:
         return [Finding(team=t.team, evidence={}, magnitude=0) for t in features.teams if t.decisions == 0]
 
 
@@ -159,7 +164,7 @@ class QuietPeriodRule(RuleBase):
     EVIDENCE_KEYS = frozenset({"first_quiet_day", "last_quiet_day", "length"})
     HAS_DAYS = True
 
-    def evaluate(self, features: SessionFeatures) -> list[Finding]:
+    def evaluate(self, features: SessionFeatures, catalog: ActionCatalog) -> list[Finding]:
         findings = []
         for t in features.teams:
             for g in t.gaps:
@@ -176,7 +181,78 @@ class QuietPeriodRule(RuleBase):
         return findings
 
 
-RuleSpec = Annotated[FirstDecisionRule | NoDecisionsRule | QuietPeriodRule, Field(discriminator="kind")]
+class BusyPeriodRule(RuleBase):
+    """The `window_days` days in a row with the most decisions of the team, if at least `min_decisions`.
+
+    At most one finding per team. Its days run from the first to the last decision in that window, so they
+    may be fewer than window_days. Ties: the shorter period, then the earlier one.
+    """
+    kind: Literal["busy_period"]
+    window_days: int = Field(ge=1)
+    min_decisions: int = Field(ge=2)
+
+    EVIDENCE_KEYS = frozenset({"first_busy_day", "last_busy_day", "decisions_in_period", "decisions"})
+    HAS_DAYS = True
+
+    def evaluate(self, features: SessionFeatures, catalog: ActionCatalog) -> list[Finding]:
+        findings = []
+        for t in features.teams:
+            # One window starting at each decision: the busiest window always starts with a decision.
+            windows = [[d for d in t.decision_days if first <= d < first + self.window_days]
+                       for first in dict.fromkeys(t.decision_days)]
+            days = max(windows, key=lambda w: (len(w), w[0] - w[-1], -w[0]), default=[])
+            if len(days) >= self.min_decisions:
+                findings.append(Finding(
+                    team=t.team,
+                    evidence={"first_busy_day": days[0], "last_busy_day": days[-1],
+                              "decisions_in_period": len(days), "decisions": t.decisions},
+                    magnitude=len(days),
+                    days=(days[0], days[-1])))
+        return findings
+
+
+class CategoryOutlierRule(RuleBase):
+    """A category took up a much larger share of the team's decisions than is typical for the other teams.
+
+    Shares are percentages of a team's decisions, so teams with many and few decisions can be compared;
+    categories that do not count as a decision are left out. "Typical" is the median of the other teams.
+    Only teams that played the whole game and made a decision are compared, and only if there are at
+    least MIN_TEAMS of them. One finding per category in which a team stands out.
+    """
+    kind: Literal["category_outlier"]
+    min_difference: float = Field(gt=0, le=100)  # percentage points above the others' median
+    min_count: int = Field(ge=1)  # decisions of the team in the category
+
+    EVIDENCE_KEYS = frozenset({"category_decisions", "decisions", "share", "others_share"})
+    PARAM_KEYS = frozenset({"category"})
+    HAS_DAYS = False
+    NEEDS_GAME_LENGTH = True  # to know which teams played the whole game
+    MIN_TEAMS: ClassVar[int] = 3  # with fewer there is no "typical" to compare with
+
+    def evaluate(self, features: SessionFeatures, catalog: ActionCatalog) -> list[Finding]:
+        teams = [t for t in features.teams if t.decisions and len(t.complete_phases) == len(features.phases)]
+        if len(teams) < self.MIN_TEAMS:
+            return []
+        findings = []
+        for category in filter(catalog.counts_as_decision, catalog.categories):
+            # Fractions: exact, so a difference of exactly min_difference is never lost to rounding.
+            shares = {t.team: Fraction(100 * t.category_counts[category], t.decisions) for t in teams}
+            for t in teams:
+                others = median(share for name, share in shares.items() if name != t.team)
+                difference = shares[t.team] - others
+                if difference < self.min_difference or t.category_counts[category] < self.min_count:
+                    continue
+                findings.append(Finding(
+                    team=t.team,
+                    evidence={"category_decisions": t.category_counts[category], "decisions": t.decisions,
+                              "share": round_half_up(shares[t.team]), "others_share": round_half_up(others)},
+                    magnitude=float(difference),
+                    params={"category": catalog.category_label(category)}))
+        return findings
+
+
+RuleSpec = Annotated[FirstDecisionRule | NoDecisionsRule | QuietPeriodRule | BusyPeriodRule | CategoryOutlierRule,
+                     Field(discriminator="kind")]
 RuleId = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*$")]
 
 
