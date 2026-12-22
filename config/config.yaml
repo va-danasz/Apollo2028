@@ -2,6 +2,10 @@
 # Path is relative to the project root.
 fallback_export_path: data/sample_output_9player.json
 
+# Folder for the saved reports, relative to the project root (used unless --output is given).
+# Keep it out of git: reports contain real team names.
+output_dir: output
+
 # Game phases, as fractions of the game length (simulation_days).
 # A purchase day d is in the opening if d <= round(opening_until * length),
 # in the final stretch if d > round(final_from * length), otherwise in the middle game.
@@ -15,3 +19,9 @@ phases:
 gaps:                   # (the report uses the thresholds in rules.yaml)
   min_length_days: 21   # days without any decision; shorter gaps are not shown
   top_n: 2              # keep at most this many gaps per team, longest first
+
+# The debrief report.
+report:
+  title: Debrief of the teams' actions
+  max_facts_per_section: 3   # the most important facts are used, at most one per team in each section
+  empty_section: There is nothing specific to report here.   # shown in a section without facts

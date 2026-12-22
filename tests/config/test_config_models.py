@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from apollo_debrief.config_models import OTHER_CATEGORY, ActionCatalog, GapsConfig, PhasesConfig, SchemaMap
+from apollo_debrief.config_models import OTHER_CATEGORY, ActionCatalog, GapsConfig, PhasesConfig, ReportConfig, SchemaMap
 from builders import CATALOG_DICT, SCHEMA_DICT, make_catalog
 
 
@@ -35,6 +35,14 @@ def test_gaps_invalid(min_length, top_n):
 
 def test_gaps_minimum_values():
     GapsConfig(min_length_days=1, top_n=1)
+
+
+@pytest.mark.parametrize("bad", [{"max_facts_per_section": 0}, {"title": ""}, {"empty_section": ""}])
+def test_report_invalid(bad):
+    valid = {"title": "T", "max_facts_per_section": 1, "empty_section": "E"}
+    ReportConfig.model_validate(valid)
+    with pytest.raises(ValidationError):
+        ReportConfig.model_validate({**valid, **bad})
 
 
 # --- schema map ------------------------------------------------------------------

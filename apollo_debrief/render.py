@@ -70,15 +70,9 @@ def render_session(session: LoadedSession) -> str:
     ])
 
 
-def render_team(team: Team, catalog: ActionCatalog, brief: bool = False) -> str:
-    """Team header line, then one line per action (by purchase day) with its category and label.
-
-    brief: only a short header line (name, number of actions, last day reached), no action list.
-    """
+def render_team(team: Team, catalog: ActionCatalog) -> str:
+    """Team header line, then one line per action (by purchase day) with its category and label."""
     actions = team.actions
-    if brief:
-        return (f"{team.name} ({len(actions)} actions, "
-                f"reached day {_or_unknown(team.current_day)} of {_or_unknown(team.simulation_days)})")
     span = f", first: day {actions[0].purchase_day}, last: day {actions[-1].purchase_day}" if actions else ""
     reached = f", reached day {_or_unknown(team.current_day)} of {_or_unknown(team.simulation_days)}"
     lines = [f"{team.name} ({len(actions)} actions{span}{reached}, end_reason: {_or_unknown(team.end_reason)})"]

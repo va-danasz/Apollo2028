@@ -102,16 +102,6 @@ def test_render_session_full():
 
 # --- team ----------------------------------------------------------------------------------------
 
-def test_render_team_brief():
-    t = team("Owala", action(2), action(30), end_reason="completed")
-    assert render_team(t, make_catalog(), brief=True) == "Owala (2 actions, reached day 364 of 364)"
-
-
-def test_render_team_brief_unknown_days():
-    t = team("Owala", current_day=None, simulation_days=None)
-    assert render_team(t, make_catalog(), brief=True) == "Owala (0 actions, reached day unknown of unknown)"
-
-
 def test_render_team_full():
     t = team("Owala", action(2, "unlock_hr_charts"), action(30), action(5, "buy_helicopter"), end_reason="completed")
     width = len("Dashboard unlocks")
@@ -126,6 +116,11 @@ def test_render_team_full():
 def test_render_team_full_without_actions():
     assert render_team(team("Idle"), make_catalog()) == \
         "Idle (0 actions, reached day 364 of 364, end_reason: unknown)"
+
+
+def test_render_team_unknown_days():
+    assert render_team(team("Owala", current_day=None, simulation_days=None), make_catalog()) == \
+        "Owala (0 actions, reached day unknown of unknown, end_reason: unknown)"
 
 
 # --- categories table ---------------------------------------------------------------------------------

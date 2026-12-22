@@ -1,5 +1,6 @@
 """Data models passed between the pipeline steps."""
 
+from datetime import datetime
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field
@@ -164,3 +165,33 @@ class SessionFacts(BaseModel):
     """Output of the Rules step. Facts are ordered by section, then importance and magnitude (highest first)."""
     facts: list[Fact]
     issues: list[DataIssue]  # problems found in this step only
+
+
+# --- Report step -------------------------------------------------------------
+
+class Statement(BaseModel):
+    """One fact in words. The fact is kept, so the text can be checked against its evidence."""
+    text: str  # plain text, not Markdown
+    fact: Fact
+
+
+class ReportSection(BaseModel):
+    section: Section
+    statements: list[Statement]  # most important first; empty if there is nothing to say
+
+
+class Report(BaseModel):
+    """Output of the Report step."""
+    sections: list[ReportSection]  # every Section, in report order
+
+
+# --- Store step --------------------------------------------------------------
+
+class ReportMetadata(BaseModel):
+    """How a saved report was made. If two reports differ, the hashes tell whether the data or the settings changed."""
+    created_at: datetime  # local time, with its UTC offset
+    export_file: str  # file name only
+    export_hash: str
+    config_hash: str  # all files in config/ together
+    model: str = "template"  # the LLM that phrased the report; "template" = none
+    prompt_version: str | None = None

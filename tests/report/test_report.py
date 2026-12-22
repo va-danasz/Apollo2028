@@ -1,0 +1,136 @@
+"""The Report step: which facts are picked, the sentences made from them, and the Markdown text."""
+
+import pytest
+
+from apollo_debrief.features.compute import compute_features
+from apollo_debrief.models import Fact, Report, ReportSection, Section, SessionFacts, Statement
+from apollo_debrief.report.build import build_report
+from apollo_debrief.report.markdown import SECTION_TITLES, escape, to_markdown
+from apollo_debrief.report.select import select_facts
+from apollo_debrief.report.verbalize import verbalize
+from apollo_debrief.rules.evaluate import evaluate_rules
+from apollo_debrief.rules.kinds import QuietPeriodRule
+from builders import action, make_catalog, make_config, make_rules, rule, session, team
+
+
+def fact(*teams, section=Section.OPENING, rule_id="r", evidence=None, params=None) -> Fact:
+    return Fact(rule_id=rule_id, section=section, teams=teams or ("Alpha",), importance=3, magnitude=1,
+                evidence=evidence or {}, params=params or {})
+
+
+# --- selection ------------------------------------------------------------------------------
+
+def test_select_takes_the_first_facts_in_order():
+    a, b, c = fact("A"), fact("B"), fact("C")
+    assert select_facts([a, b, c], 2)[Section.OPENING] == [a, b]
+
+
+def test_select_one_fact_per_team_and_the_next_team_moves_up():
+    first, second, other = fact("A", rule_id="x"), fact("A", rule_id="y"), fact("B")
+    assert select_facts([first, second, other], 2)[Section.OPENING] == [first, other]
+
+
+def test_select_same_team_in_different_sections():
+    opening, final = fact("A"), fact("A", section=Section.FINAL)
+    selected = select_facts([opening, final], 1)
+    assert selected[Section.OPENING] == [opening]
+    assert selected[Section.FINAL] == [final]
+
+
+def test_select_fact_about_several_teams():
+    single, pair, free = fact("A"), fact("A", "B"), fact("B")
+    # the skipped pair does not block B
+    assert select_facts([single, pair, free], 3)[Section.OPENING] == [single, free]
+    assert select_facts([pair, single, free], 3)[Section.OPENING] == [pair]
+
+
+def test_select_without_facts_has_every_section():
+    assert select_facts([], 3) == {s: [] for s in Section}
+
+
+# --- sentences ------------------------------------------------------------------------------
+
+QUIET = {"first_quiet_day": 10, "last_quiet_day": 40, "length": 31}
+LABELS = {"non_decision_labels": "HR Charts", "non_decision_categories": "Dashboard unlocks"}
+
+
+def sentence(count, params, **settings) -> str:
+    rules = make_rules(r=rule(template="{team}: {length} days", **settings))
+    return verbalize(fact("Alpha", evidence={**QUIET, "non_decision_actions": count}, params=params), rules.rules["r"])
+
+
+@pytest.mark.parametrize("count, params, expected", [
+    (0, {}, "Alpha: 31 days"),
+    (2, LABELS, "Alpha: 31 days, only HR Charts"),
+])
+def test_template_depends_on_non_decisions(count, params, expected):
+    with_non_decisions = "{team}: {length} days, only {non_decision_labels}"
+    assert sentence(count, params, template_with_non_decisions=with_non_decisions) == expected
+
+
+def test_non_decisions_not_mentioned_without_a_template_for_them():
+    assert sentence(2, LABELS) == "Alpha: 31 days"
+
+
+def test_kind_without_days():
+    rules = make_rules(r=rule("no_decisions", template="{team} made no decisions."))
+    assert verbalize(fact("Alpha"), rules.rules["r"]) == "Alpha made no decisions."
+
+
+def test_braces_in_a_team_name_are_plain_text():
+    rules = make_rules(r=rule("no_decisions", template="{team} made no decisions."))
+    assert verbalize(fact("{length}"), rules.rules["r"]) == "{length} made no decisions."
+
+
+def test_kind_about_several_teams(monkeypatch):
+    monkeypatch.setattr(QuietPeriodRule, "TEAM_PLACEHOLDER", "teams")
+    rules = make_rules(r=rule(template="{teams} were quiet"))
+    assert verbalize(fact("A", "B", "C"), rules.rules["r"]) == "A, B and C were quiet"
+
+
+# --- the whole step ---------------------------------------------------------------------------
+
+def test_build_report_from_a_session():
+    rules = make_rules(late=rule("first_decision", template="{team} started on day {first_decision_day}."))
+    s = session(team("A", action(30)), team("B", action(50)), team("C", action(40)))
+    config = make_config(max_facts_per_section=2)
+    facts = evaluate_rules(compute_features(s, make_catalog(), config), rules, make_catalog())
+    report = build_report(facts, rules, config.report)
+
+    assert [x.section for x in report.sections] == list(Section)
+    opening = report.sections[0].statements
+    assert [x.text for x in opening] == ["B started on day 50.", "C started on day 40."]
+    assert opening[0].fact == facts.facts[0]
+    assert all(x.statements == [] for x in report.sections[1:])
+
+
+def test_build_report_without_facts():
+    report = build_report(SessionFacts(facts=[], issues=[]), make_rules(), make_config().report)
+    assert [x.section for x in report.sections] == list(Section)
+
+
+# --- Markdown -----------------------------------------------------------------------------------
+
+def test_every_section_has_a_title():
+    assert set(SECTION_TITLES) == set(Section)
+
+
+def test_markdown():
+    statements = [Statement(text=t, fact=fact()) for t in ("One.", "*Two*.")]
+    report = Report(sections=[ReportSection(section=Section.OPENING, statements=statements),
+                              ReportSection(section=Section.COMPARE, statements=[])])
+    assert to_markdown(report, make_config().report) == (
+        "# Test report\n\n"
+        "## Opening\n\n- One.\n- \\*Two\\*.\n\n"
+        "## Similar teams and outliers\n\nNothing here.\n")
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("Margarida's 4-AIM (31 days).", "Margarida's 4-AIM (31 days)."),
+    ("Team_1", "Team_1"),
+    ("_Stars_", r"\_Stars\_"),
+    ("<b>[x](y)`", r"\<b\>\[x\](y)\`"),
+    ("a\\b", r"a\\b"),
+])
+def test_escape(text, expected):
+    assert escape(text) == expected

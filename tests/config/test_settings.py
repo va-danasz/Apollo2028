@@ -4,7 +4,10 @@ import pytest
 
 from apollo_debrief import settings
 from apollo_debrief.settings import (
+    CONFIG_FILES,
     ConfigError,
+    config_hash,
+    files_hash,
     load_action_catalog,
     load_config,
     load_rules,
@@ -107,18 +110,19 @@ def test_empty_file(config_dir, text):
 
 def test_misspelled_key_is_refused(config_dir):
     (config_dir / "config.yaml").write_text(
-        "fallback_export_path: x.json\n"
+        "fallback_export_path: x.json\noutput_dir: out\n"
         "phases: {opening_until: 0.15, final_from: 0.8}\n"
         "gaps: {min_length_days: 21, top_n: 2}\n"
+        "report: {title: T, max_facts_per_section: 1, empty_section: E}\n"
         "gap: {min_length_days: 21}\n",  # extra, misspelled key
         encoding="utf-8")
-    with pytest.raises(ConfigError, match=r"config/config\.yaml is invalid"):
+    with pytest.raises(ConfigError, match=r"(?s)config/config\.yaml is invalid.*\ngap\n"):
         load_config()
 
 
 def test_missing_required_section(config_dir):
     (config_dir / "config.yaml").write_text(
-        "fallback_export_path: x.json\nphases: {opening_until: 0.15, final_from: 0.8}\n", encoding="utf-8")
+        "fallback_export_path: x.json\noutput_dir: out\nphases: {opening_until: 0.15, final_from: 0.8}\n", encoding="utf-8")
     with pytest.raises(ConfigError, match="gaps"):
         load_config()
 
@@ -131,9 +135,10 @@ def test_top_level_list_is_refused(config_dir):
 
 def test_valid_minimal_files(config_dir):
     (config_dir / "config.yaml").write_text(
-        "fallback_export_path: data/x.json\n"
+        "fallback_export_path: data/x.json\noutput_dir: out\n"
         "phases: {opening_until: 0.1, final_from: 0.9}\n"
-        "gaps: {min_length_days: 1, top_n: 1}\n", encoding="utf-8")
+        "gaps: {min_length_days: 1, top_n: 1}\n"
+        "report: {title: T, max_facts_per_section: 1, empty_section: E}\n", encoding="utf-8")
     (config_dir / "schema_map.yaml").write_text(
         "session: {fields: {}}\n"
         "teams: {path: players, fields: {name: [n]}}\n"
@@ -146,3 +151,27 @@ def test_valid_minimal_files(config_dir):
     assert schema.teams.fields.current_day == []
     assert schema.actions.fields.activation_day == []
     assert load_action_catalog().categories == {}
+
+
+# --- hashes ------------------------------------------------------------------------
+
+def test_config_files_lists_every_real_config_file():
+    assert set(CONFIG_FILES) == {p.name for p in settings.CONFIG_DIR.glob("*.yaml")}
+
+
+@pytest.mark.parametrize("edited", CONFIG_FILES)
+def test_config_hash_changes_with_any_file(config_dir, edited):
+    for name in CONFIG_FILES:
+        (config_dir / name).write_text("a: 1\n", encoding="utf-8")
+    before = config_hash()
+    assert config_hash() == before
+    (config_dir / edited).write_text("a: 2\n", encoding="utf-8")
+    assert config_hash() != before
+
+
+def test_files_hash_sees_where_a_file_ends(tmp_path):
+    a, b, c, d = (tmp_path / n for n in "abcd")
+    for path, text in ((a, "xy"), (b, "z"), (c, "x"), (d, "yz")):
+        path.write_text(text, encoding="utf-8")
+    assert files_hash(a, b) != files_hash(c, d)
+    assert files_hash(a).startswith("sha256:")

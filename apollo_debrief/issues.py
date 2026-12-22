@@ -27,6 +27,7 @@ class IssueCode(StrEnum):
     CONFIG_INVALID = "config_invalid"
     EXPORT_NOT_FOUND = "export_not_found"
     EXPORT_UNREADABLE = "export_unreadable"
+    REPORT_NOT_SAVED = "report_not_saved"
     # load, session level
     NO_TEAMS = "no_teams"
     BAD_TEAMS_FIELD = "bad_teams_field"
@@ -64,6 +65,7 @@ SEVERITY: dict[IssueCode, Severity] = {
     IssueCode.CONFIG_INVALID: Severity.ERROR,
     IssueCode.EXPORT_NOT_FOUND: Severity.ERROR,
     IssueCode.EXPORT_UNREADABLE: Severity.ERROR,
+    IssueCode.REPORT_NOT_SAVED: Severity.ERROR,
 
     IssueCode.NO_TEAMS: Severity.ERROR,
     IssueCode.BAD_TEAMS_FIELD: Severity.ERROR,

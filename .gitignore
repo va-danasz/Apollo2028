@@ -228,4 +228,7 @@ __marimo__/
 data/*
 !data/.gitkeep
 
+# Saved reports contain real team names
+/output/
+
 CLAUDE.md

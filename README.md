@@ -18,6 +18,8 @@ python3.13 -m venv .venv
 .venv/bin/python main.py --categories          # also show actions per category for each team (short: -c)
 .venv/bin/python main.py --features            # also show the computed features of each team (short: -f)
 .venv/bin/python main.py --rules               # also show the facts found by config/rules.yaml (short: -r)
+.venv/bin/python main.py --actions             # also list every action of each team (short: -a)
+.venv/bin/python main.py --output some/folder  # save the report there instead of output/ (short: -o)
 ```
 Flags can be combined, e.g. `main.py -w -s -c -f -r`.
 
@@ -48,6 +50,8 @@ schema map, catalog and config, so editing `config/` does not change their resul
 | `tests/loading/`  | reading the export file, value parsing and fallback paths, actions, teams, session-level checks  |
 | `tests/features/` | game length, phases, quiet periods, busiest day, per-team features                               |
 | `tests/rules/`    | rules.yaml validation (kinds, sections, templates), each rule kind, sections of facts, fact order |
+| `tests/report/`   | picking the facts, filling the templates, the Markdown report                                    |
+| `tests/store/`    | saving the report and its metadata, never overwriting                                            |
 | `tests/render/`   | the printed text (issue lists, session, teams, category table, features)                         |
 | `tests/cli/`      | `main.py` run as a separate program: flags, exit codes, broken config, wrong Python version      |
 
@@ -78,15 +82,22 @@ the busiest day count only decisions: categories marked `counts_as_decision: fal
 
 With `--rules`: every fact found by the rules in `config/rules.yaml`, in report order (section, then
 importance), each with its evidence (the numbers the report may mention) and the phases it touches.
-No sentences yet: the wording comes from each rule's template in a later step.
+The report uses only some of these facts (see below).
 
 With `--categories`: a table with one row per team and the number of actions in each category.
 
-Then one short line per team: name, number of actions and the last day reached out of the game
-length, e.g. `NOVA HEALTH (34 actions, reached day 364 of 364)`.
+Last comes the **debrief report**, in Markdown, with the sections Opening, Middle game, Final stretch and
+Similar teams and outliers. Each section has the most important facts, at most one per team, written with
+the templates in `config/rules.yaml`. A section without facts gets one neutral sentence. No rule compares
+teams yet, so the last section is always empty; the questions section is still to come.
 
-With `--actions` (`-a`), each team gets a longer header (also the first and last action day and the
-end reason), followed by its actions sorted by purchase day, each with its category and readable name:
+The report is also saved in `output/` (`output_dir` in `config/config.yaml`, or `--output`), as
+`<export name>_<date>_<time>.md`. Next to it, a `.json` file with the same name says how it was made: time,
+export file, fingerprints (hashes) of the export and of the config files, and the model (`template`: no LLM
+was used). Earlier reports are never overwritten. `output/` is not in git, because reports contain real team names.
+
+With `--actions` (`-a`), each team gets a header (number of actions, first and last action day, last day
+reached, end reason), followed by its actions sorted by purchase day, each with its category and readable name:
 ```
 Errors: 0
 Warnings: 0
@@ -99,8 +110,9 @@ Owala (36 actions, first: day 2, last: day 335, reached day 364 of 364, end_reas
 ```
 
 ## Configuration
-- `config/config.yaml`: tunable settings: the default export path, the phase boundaries (as fractions
-  of the game length) and which quiet periods `--features` shows.
+- `config/config.yaml`: tunable settings: the default export path, the output folder, the phase boundaries (as fractions
+  of the game length), which quiet periods `--features` shows, and the report's title, number of facts per
+  section and sentence for empty sections.
 - `config/schema_map.yaml`: where each field is found in the export (session metadata, team name,
   game length, last day reached, end reason, actions).
 - `config/actions.yaml`: the category and readable name of each action type. An action type that is

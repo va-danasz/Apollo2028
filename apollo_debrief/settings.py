@@ -1,5 +1,6 @@
 """Read the files in config/ and validate them."""
 
+import hashlib
 import re
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from apollo_debrief.rules.kinds import RulesConfig
 
 ROOT = Path(__file__).resolve().parents[1]  # project root
 CONFIG_DIR = ROOT / "config"
+CONFIG_FILES = ("config.yaml", "schema_map.yaml", "actions.yaml", "rules.yaml")
 
 
 class ConfigError(Exception):
@@ -76,3 +78,16 @@ def load_action_catalog() -> ActionCatalog:
 
 def load_rules() -> RulesConfig:
     return _validated(RulesConfig, "rules.yaml")
+
+
+def files_hash(*paths: Path) -> str:
+    """One fingerprint for the content of the files, in the given order: 'sha256:...'."""
+    total = hashlib.sha256()
+    for path in paths:
+        total.update(hashlib.sha256(path.read_bytes()).digest())
+    return f"sha256:{total.hexdigest()}"
+
+
+def config_hash() -> str:
+    """Fingerprint of every config file; changes when any of them is edited."""
+    return files_hash(*(CONFIG_DIR / name for name in CONFIG_FILES))

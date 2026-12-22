@@ -35,10 +35,18 @@ class GapsConfig(_Strict):
     top_n: int = Field(ge=1)
 
 
+class ReportConfig(_Strict):
+    title: str = Field(min_length=1)
+    max_facts_per_section: int = Field(ge=1)
+    empty_section: str = Field(min_length=1)  # the sentence for a section without facts
+
+
 class Config(_Strict):
     fallback_export_path: Path  # relative to the project root
+    output_dir: Path  # relative to the project root
     phases: PhasesConfig
     gaps: GapsConfig
+    report: ReportConfig
 
 
 # --- schema_map.yaml -------------------------------------------------------

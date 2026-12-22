@@ -1,6 +1,7 @@
 import argparse
 import os
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import NoReturn
 
@@ -30,6 +31,7 @@ from apollo_debrief.features.compute import compute_features  # noqa: E402 (must
 from apollo_debrief.issues import DataIssue, IssueCode  # noqa: E402
 from apollo_debrief.loading.adapter import extract_session  # noqa: E402
 from apollo_debrief.loading.loader import ExportError, load_export  # noqa: E402
+from apollo_debrief.models import ReportMetadata  # noqa: E402
 from apollo_debrief.render import (  # noqa: E402
     render_categories,
     render_facts,
@@ -39,15 +41,20 @@ from apollo_debrief.render import (  # noqa: E402
     render_session,
     render_team,
 )
+from apollo_debrief.report.build import build_report  # noqa: E402
+from apollo_debrief.report.markdown import to_markdown  # noqa: E402
 from apollo_debrief.rules.evaluate import evaluate_rules  # noqa: E402
 from apollo_debrief.settings import (  # noqa: E402
     ROOT,
     ConfigError,
+    config_hash,
+    files_hash,
     load_action_catalog,
     load_config,
     load_rules,
     load_schema_map,
 )
+from apollo_debrief.store.save import save_report  # noqa: E402
 
 
 def parse_args() -> argparse.Namespace:
@@ -58,6 +65,13 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         help="Path to the session export JSON, relative to the current directory. "
              "Defaults to 'fallback_export_path' in config/config.yaml.",
+    )
+    parser.add_argument(
+        "-o", "--output",
+        type=Path,
+        metavar="FOLDER",
+        help="Folder to save the report in, relative to the current directory. "
+             "Defaults to 'output_dir' in config/config.yaml.",
     )
     parser.add_argument(
         "-w", "--warnings",
@@ -82,8 +96,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "-a", "--actions",
         action="store_true",
-        help="List every action of each team (by purchase day, with category), after a longer header line. "
-             "By default each team gets one short line: number of actions, last day reached.",
+        help="Also list every action of each team (by purchase day, with category), after a header line.",
     )
     parser.add_argument(
         "-f", "--features",
@@ -130,6 +143,7 @@ def main():
 
     features = compute_features(session, catalog, config)
     facts = evaluate_rules(features, rules, catalog)
+    report = build_report(facts, rules, config.report)
 
     print(render_issues(session.issues + features.issues + facts.issues, show_warnings=args.warnings, show_info=args.info,
                         color=use_color(sys.stdout)))
@@ -146,10 +160,22 @@ def main():
     if args.rules:
         print(render_facts(facts))
         print()
-    for team in session.teams:
-        print(render_team(team, catalog, brief=not args.actions))
-        if args.actions:
+    if args.actions:
+        for team in session.teams:
+            print(render_team(team, catalog))
             print()
+
+    markdown = to_markdown(report, config.report)
+    print(markdown)
+    output_dir = args.output if args.output else ROOT / config.output_dir
+    try:
+        metadata = ReportMetadata(created_at=datetime.now().astimezone().replace(microsecond=0),
+                                  export_file=export_path.name, export_hash=files_hash(export_path),
+                                  config_hash=config_hash())
+        report_path = save_report(markdown, metadata, output_dir)
+    except OSError as e:
+        fail(IssueCode.REPORT_NOT_SAVED, f"The report could not be saved in {output_dir}: {e}")
+    print(f"Report saved: {report_path}")
 
 
 if __name__ == "__main__":
