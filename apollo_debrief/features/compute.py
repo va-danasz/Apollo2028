@@ -5,10 +5,9 @@ the game applied the action, after a delay the team does not choose.)
 Timing uses only actions whose category counts as a decision (config/actions.yaml).
 """
 
-import math
 from collections import Counter
 
-from apollo_debrief.config_models import OTHER_CATEGORY, ActionCatalog, Config, PhasesConfig
+from apollo_debrief.config_models import OTHER_CATEGORY, ActionCatalog, Config
 from apollo_debrief.issues import DataIssue, IssueCode
 from apollo_debrief.models import (
     BusiestDay,
@@ -21,11 +20,7 @@ from apollo_debrief.models import (
     Team,
     TeamFeatures,
 )
-
-
-def round_half_up(x: float) -> int:
-    """Ordinary rounding (2.5 -> 3). Python's round() would round 2.5 to 2."""
-    return math.floor(x + 0.5)
+from apollo_debrief.phases import make_phases, phase_of
 
 
 def game_length(session: LoadedSession, issues: list[DataIssue]) -> int | None:
@@ -42,27 +37,6 @@ def game_length(session: LoadedSession, issues: list[DataIssue]) -> int | None:
     issues.append(DataIssue(code=IssueCode.GAME_LENGTH_ESTIMATED,
                                 message=f"game length missing; using the latest day in the data ({estimate})"))
     return estimate
-
-
-def make_phases(length: int, cfg: PhasesConfig) -> list[Phase]:
-    """Split days 1..length into opening, middle and final stretch (inclusive day ranges)."""
-    opening_last = max(1, round_half_up(cfg.opening_until * length))
-    final_first = max(opening_last + 1, round_half_up(cfg.final_from * length) + 1)
-    return [
-        Phase(name=PhaseName.OPENING, first_day=1, last_day=opening_last),
-        Phase(name=PhaseName.MIDDLE, first_day=opening_last + 1, last_day=final_first - 1),
-        Phase(name=PhaseName.FINAL, first_day=final_first, last_day=length),
-    ]
-
-
-def phase_of(day: int, phases: list[Phase]) -> PhaseName:
-    """The phase of a day. Days before the opening count as opening, days after the end as final."""
-    opening, _, final = phases
-    if day <= opening.last_day:
-        return PhaseName.OPENING
-    if day >= final.first_day:
-        return PhaseName.FINAL
-    return PhaseName.MIDDLE
 
 
 def find_gaps(action_days: list[int], last_day_reached: int | None) -> list[Gap]:

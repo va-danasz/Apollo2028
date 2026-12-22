@@ -1,7 +1,8 @@
 """Per-team features and the whole Features step (team_features, compute_features)."""
 
 from apollo_debrief.config_models import OTHER_CATEGORY
-from apollo_debrief.features.compute import compute_features, make_phases, team_features
+from apollo_debrief.features.compute import compute_features, team_features
+from apollo_debrief.phases import make_phases
 from apollo_debrief.issues import IssueCode
 from apollo_debrief.models import GapKind, PhaseName
 from builders import action, codes, make_catalog, make_config, session, team

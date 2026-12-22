@@ -5,15 +5,9 @@ from collections import Counter
 import pytest
 
 from apollo_debrief.config_models import PhasesConfig
-from apollo_debrief.features.compute import (
-    busiest_day,
-    days_played,
-    find_gaps,
-    game_length,
-    make_phases,
-    phase_of,
-    round_half_up,
-)
+from apollo_debrief.features.compute import busiest_day, days_played, find_gaps, game_length
+from apollo_debrief.phases import make_phases, phase_of
+from apollo_debrief.rounding import round_half_up
 from apollo_debrief.issues import IssueCode, Severity
 from apollo_debrief.models import Gap, GapKind, Phase, PhaseName
 from builders import action, codes, session, team

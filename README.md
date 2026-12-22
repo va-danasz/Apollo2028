@@ -137,4 +137,4 @@ Owala (36 actions, first: day 2, last: day 335, reached day 364 of 364, end_reas
   Actions that do not count as a decision (e.g. dashboard unlocks) never break a quiet period; a rule with a
   `template_with_non_decisions` mentions them when they fall on the fact's days, a rule without one does not.
 
-All four files are checked at startup: a misspelled or missing key stops the program with a short error message.
+All four files are checked at startup: a misspelled, missing or repeated key stops the program with a short error message.

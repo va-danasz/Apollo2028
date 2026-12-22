@@ -3,7 +3,8 @@
 import pytest
 from pydantic import ValidationError
 
-from apollo_debrief.features.compute import compute_features, make_phases
+from apollo_debrief.features.compute import compute_features
+from apollo_debrief.phases import make_phases
 from apollo_debrief.issues import IssueCode, Severity
 from apollo_debrief.models import Fact, PhaseName, Section
 from apollo_debrief.rules.evaluate import (
@@ -13,7 +14,7 @@ from apollo_debrief.rules.evaluate import (
     phases_of,
     section_by_days,
 )
-from apollo_debrief.rules.kinds import SpanPolicy
+from apollo_debrief.rules.base import SpanPolicy
 from builders import action, codes, make_catalog, make_config, make_rules, rule, session, team
 
 O, M, F = PhaseName.OPENING, PhaseName.MIDDLE, PhaseName.FINAL

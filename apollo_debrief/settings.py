@@ -24,7 +24,23 @@ class _Loader(yaml.SafeLoader):
 
     Standard YAML 1.1 also reads yes/no/on/off/y/n as booleans, so a key or label such as
     `no` would silently become False. Here those stay strings.
+
+    A key that is there twice in the same mapping (e.g. two rules with one id) is an error; standard
+    PyYAML silently keeps only the last one.
     """
+
+    def construct_mapping(self, node, deep=False):
+        first_seen = {}
+        for key_node, _ in node.value:
+            key = (key_node.tag, key_node.value) if isinstance(key_node, yaml.ScalarNode) else None
+            if key in first_seen:
+                raise yaml.constructor.ConstructorError(
+                    "while reading a mapping", node.start_mark,
+                    f"the key '{key_node.value}' is there twice (first on line {first_seen[key].line + 1})",
+                    key_node.start_mark)
+            if key is not None:
+                first_seen[key] = key_node.start_mark
+        return super().construct_mapping(node, deep)
 
 
 _Loader.yaml_implicit_resolvers = {

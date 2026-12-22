@@ -88,6 +88,28 @@ def test_python_tags_are_refused(config_dir):
         load_yaml("x.yaml")
 
 
+@pytest.mark.parametrize("text", [
+    "a: 1\nb: 2\na: 3\n",
+    "rules:\n  x: {k: 1}\n  y: {k: 1}\n  x: {k: 2}\n",
+    "l:\n  - {a: 1, 'a': 2}\n",  # quoted or not: the same key
+])
+def test_duplicate_key_is_refused(config_dir, text):
+    (config_dir / "x.yaml").write_text(text, encoding="utf-8")
+    with pytest.raises(ConfigError, match=r"(?s)config/x\.yaml is not valid YAML.*'[ax]' is there twice \(first on line \d"):
+        load_yaml("x.yaml")
+
+
+def test_list_as_a_key_is_refused(config_dir):
+    (config_dir / "x.yaml").write_text("[a, b]: 1\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="not valid YAML"):
+        load_yaml("x.yaml")
+
+
+def test_same_key_in_different_mappings_is_fine(config_dir):
+    (config_dir / "x.yaml").write_text("a: {k: 1}\nb: {k: 2}\n1: one\n'1': text\n", encoding="utf-8")
+    assert load_yaml("x.yaml") == {"a": {"k": 1}, "b": {"k": 2}, 1: "one", "1": "text"}
+
+
 # --- error messages -------------------------------------------------------------
 
 def test_missing_file(config_dir):

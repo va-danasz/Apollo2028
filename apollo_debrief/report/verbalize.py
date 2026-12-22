@@ -2,7 +2,8 @@
 
 from apollo_debrief.english_text import join_list
 from apollo_debrief.models import Fact
-from apollo_debrief.rules.kinds import NON_DECISION_COUNT, RuleSpec
+from apollo_debrief.rules.base import NON_DECISION_COUNT
+from apollo_debrief.rules.kinds import RuleSpec
 
 
 def verbalize(fact: Fact, rule: RuleSpec) -> str:

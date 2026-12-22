@@ -9,7 +9,7 @@ from apollo_debrief.report.markdown import SECTION_TITLES, escape, to_markdown
 from apollo_debrief.report.select import select_facts
 from apollo_debrief.report.verbalize import verbalize
 from apollo_debrief.rules.evaluate import evaluate_rules
-from apollo_debrief.rules.kinds import QuietPeriodRule
+from apollo_debrief.rules.timing import QuietPeriodRule
 from builders import action, make_catalog, make_config, make_rules, rule, session, team
 
 

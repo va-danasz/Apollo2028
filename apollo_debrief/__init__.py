@@ -10,6 +10,6 @@ The pipeline steps, in the order main.py runs them (each step uses only the resu
     6. store/     Markdown          -> output/          (the saved report and its metadata)
 
 Shared by the steps: models.py (the data passed between them), issues.py (data problems),
-config_models.py and settings.py (the files in config/), english_text.py (text helpers),
-render.py (the text printed on the terminal).
+config_models.py and settings.py (the files in config/), phases.py (the days of each phase),
+rounding.py and english_text.py (small helpers), render.py (the text printed on the terminal).
 """

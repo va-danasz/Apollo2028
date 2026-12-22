@@ -4,14 +4,8 @@ import pytest
 from pydantic import ValidationError
 
 from apollo_debrief.models import GapKind, Section
-from apollo_debrief.rules.kinds import (
-    BY_DAYS,
-    FirstDecisionRule,
-    NoDecisionsRule,
-    QuietPeriodRule,
-    SpanPolicy,
-    template_fields,
-)
+from apollo_debrief.rules.base import BY_DAYS, SpanPolicy, template_fields
+from apollo_debrief.rules.timing import FirstDecisionRule, NoDecisionsRule, QuietPeriodRule
 from builders import make_rules, rule
 
 

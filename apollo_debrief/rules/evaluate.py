@@ -4,11 +4,12 @@ The rules decide WHAT may be said. Wording comes later, from each rule's templat
 """
 
 from apollo_debrief.config_models import ActionCatalog
-from apollo_debrief.features.compute import phase_of
+from apollo_debrief.english_text import join_list
 from apollo_debrief.issues import DataIssue, IssueCode
 from apollo_debrief.models import Fact, Phase, PhaseName, Section, SessionFacts, SessionFeatures, TeamFeatures
-from apollo_debrief.rules.kinds import BY_DAYS, NON_DECISION_COUNT, Finding, RulesConfig, SpanPolicy
-from apollo_debrief.english_text import join_list
+from apollo_debrief.phases import phase_of
+from apollo_debrief.rules.base import BY_DAYS, NON_DECISION_COUNT, Finding, SpanPolicy
+from apollo_debrief.rules.kinds import RulesConfig
 
 SECTION_OF_PHASE = {PhaseName.OPENING: Section.OPENING, PhaseName.MIDDLE: Section.MIDDLE,
                     PhaseName.FINAL: Section.FINAL}
