@@ -139,7 +139,7 @@ def test_markdown():
 
 
 @pytest.mark.parametrize("text, expected", [
-    ("Margarida's 4-AIM (31 days).", "Margarida's 4-AIM (31 days)."),
+    ("Juniper's 4-AIM (31 days).", "Juniper's 4-AIM (31 days)."),
     ("Team_1", "Team_1"),
     ("_Stars_", r"\_Stars\_"),
     ("<b>[x](y)`", r"\<b\>\[x\](y)\`"),

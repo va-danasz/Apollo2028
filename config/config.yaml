@@ -34,6 +34,19 @@ report:
       - How did your team divide its attention between the four aims of the game?
       - Which moment of the game would you like to look back on together?
 
+# The local LLM that phrases the report's sentences. Its address, model name and key are not here but in .env;
+# without them the report uses the template sentences.
+llm:
+  send_by: report        # how much the LLM gets at once: line | section | report. More text: it can vary the wording,
+                         # but may mix up lines. Each line is checked alone, and asked for again alone if needed.
+  temperature: 0.3       # 0 = the most predictable wording; higher = more varied
+  seed: 42               # the same seed usually gives the same text (same model and server)
+  attempts: 3            # tries per sentence (each with another seed) before its template sentence is kept
+  max_tokens: 1500       # limit for one answer (a whole report is about 600); a longer one is cut off and not used
+  reasoning_effort: none # none | low | medium | high: how much the model "thinks" before it answers. Thinking is slow
+                         # and counts towards max_tokens. null: do not send this setting (if the server refuses it)
+  timeout_seconds: 180   # for one answer; the first one is slower, because the server loads the model
+
 # Checks on the finished text (sentences and questions).
 validation:
   # Not allowed in the report: causes, praise and criticism. Whole words, upper or lower case; every form

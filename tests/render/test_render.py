@@ -103,10 +103,10 @@ def test_render_session_full():
 # --- team ----------------------------------------------------------------------------------------
 
 def test_render_team_full():
-    t = team("Owala", action(2, "unlock_hr_charts"), action(30), action(5, "buy_helicopter"), end_reason="completed")
+    t = team("Maple", action(2, "unlock_hr_charts"), action(30), action(5, "buy_helicopter"), end_reason="completed")
     width = len("Dashboard unlocks")
     assert render_team(t, make_catalog()).splitlines() == [
-        "Owala (3 actions, first: day 2, last: day 30, reached day 364 of 364, end_reason: completed)",
+        "Maple (3 actions, first: day 2, last: day 30, reached day 364 of 364, end_reason: completed)",
         f"  day   2  {'Dashboard unlocks':<{width}}  HR Charts",
         f"  day   5  {'Other':<{width}}  buy_helicopter",
         f"  day  30  {'Staffing':<{width}}  Hire Physician",
@@ -119,8 +119,8 @@ def test_render_team_full_without_actions():
 
 
 def test_render_team_unknown_days():
-    assert render_team(team("Owala", current_day=None, simulation_days=None), make_catalog()) == \
-        "Owala (0 actions, reached day unknown of unknown, end_reason: unknown)"
+    assert render_team(team("Maple", current_day=None, simulation_days=None), make_catalog()) == \
+        "Maple (0 actions, reached day unknown of unknown, end_reason: unknown)"
 
 
 # --- categories table ---------------------------------------------------------------------------------

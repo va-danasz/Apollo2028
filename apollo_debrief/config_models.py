@@ -1,13 +1,13 @@
-"""Pydantic models for the files in config/.
+"""Pydantic models for the files in config/ and for the LLM settings (environment variables).
 
 extra="forbid": a misspelled key in a YAML file stops the program at startup
 instead of silently producing empty values.
 """
 
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, SecretStr, StringConstraints, model_validator
 
 OTHER_CATEGORY = "other"  # category of action types missing from actions.yaml
 OTHER_CATEGORY_LABEL = "Other"
@@ -68,6 +68,18 @@ class ValidationConfig(_Strict):
     banned_phrases: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]]
 
 
+class LlmConfig(_Strict):
+    """How the LLM is asked. Where it is: LlmSettings."""
+    send_by: Literal["line", "section", "report"]  # how much of the report is sent in one request
+    temperature: float = Field(ge=0, le=2)
+    seed: int
+    attempts: int = Field(ge=1)  # per line on its own, before its template sentence is kept
+    max_tokens: int = Field(ge=1)
+    # "none" switches off the model's thinking; null = not sent, for a server that does not know this setting
+    reasoning_effort: Literal["none", "low", "medium", "high"] | None = None
+    timeout_seconds: float = Field(gt=0, allow_inf_nan=False)
+
+
 class Config(_Strict):
     fallback_export_path: Path  # relative to the project root
     output_dir: Path  # relative to the project root
@@ -75,6 +87,19 @@ class Config(_Strict):
     gaps: GapsConfig
     report: ReportConfig
     validation: ValidationConfig
+    llm: LlmConfig
+
+
+# --- environment variables / .env --------------------------------------------
+
+class LlmSettings(_Strict):
+    """Where the LLM is. The aliases are the names of the environment variables."""
+    # hide_input_in_errors: an error message must never show the API key
+    model_config = ConfigDict(hide_input_in_errors=True)
+
+    base_url: str = Field(alias="LLM_BASE_URL", pattern=r"^https?://\S+$")
+    model: str = Field(alias="LLM_MODEL")
+    api_key: SecretStr | None = Field(default=None, alias="LLM_API_KEY")  # local servers usually need none
 
 
 # --- schema_map.yaml -------------------------------------------------------

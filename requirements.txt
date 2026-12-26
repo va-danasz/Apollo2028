@@ -3,6 +3,7 @@
 # Used directly by the program
 pydantic==2.14.4
 PyYAML==6.0.4
+python-dotenv==1.2.5
 
 # Pulled in by pydantic
 pydantic_core==2.50.5

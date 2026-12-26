@@ -9,6 +9,8 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
@@ -42,6 +44,7 @@ def run(*args, cwd=None, main=ROOT / "main.py", env_extra=None, default_output=F
     if not default_output:
         args = (*args, "--output", OUTPUT)
     env = {k: v for k, v in os.environ.items() if k != "NO_COLOR"}
+    env.update({"LLM_BASE_URL": "", "LLM_MODEL": "", "LLM_API_KEY": ""})  # not the real .env
     env.update(env_extra or {})
     return subprocess.run([sys.executable, str(main), *map(str, args)], capture_output=True, text=True,
                           cwd=cwd or ROOT, env=env, timeout=60)
@@ -87,7 +90,9 @@ def test_default_output(export_file, output_dir):
     assert lines[2].startswith("Info: 2 (run with --info")  # one pending action, one team not finished
     assert not any(line.startswith("Alpha (") for line in lines)  # the teams' actions: only with --actions
     assert result.stderr == ""
-    assert lines[3] == "" and lines[4].startswith("Report saved: ") and len(lines) == 5  # the report itself is not printed
+    assert lines[3] == "" and len(lines) == 6  # the report itself is not printed
+    assert lines[4].startswith("Wording: template sentences")
+    assert lines[5].startswith("Report saved: ")
     report, = output_dir.glob("*.md")
     lines = report.read_text(encoding="utf-8").splitlines()
     headings = [line for line in lines if line.startswith("#")]
@@ -207,6 +212,62 @@ def test_report_cannot_be_saved(export_file, output_dir):
     assert result.returncode == 1
     assert "ERROR [report_not_saved]" in result.stderr
     assert "Report saved" not in result.stdout
+
+
+# --- the LLM --------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def llm_env():
+    """The settings of a fake LLM server that adds "In this game, " to the start of every line it gets."""
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            lines = body["messages"][1]["content"].removeprefix("Lines:\n")
+            text = re.sub(r"(?m)^(?:Line: |(\d+\. ))", r"\1In this game, ", lines)
+            reply = json.dumps({"choices": [{"message": {"content": text}}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(reply)))
+            self.end_headers()
+            self.wfile.write(reply)
+
+        def log_message(self, *args):
+            pass
+
+    httpd = HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=httpd.serve_forever, kwargs={"poll_interval": 0.01})
+    thread.start()
+    yield {"LLM_BASE_URL": f"http://127.0.0.1:{httpd.server_port}/v1", "LLM_MODEL": "fake"}
+    httpd.shutdown()
+    thread.join()
+    httpd.server_close()
+
+
+def test_report_phrased_by_the_llm(export_file, output_dir, llm_env):
+    result = run(export_file, env_extra=llm_env)
+    assert result.returncode == 0, result.stderr
+    assert "The LLM (fake) is phrasing the report" in result.stderr
+    assert re.search(r"(?m)^Wording: (\d+) of \1 sentences by the LLM \(fake\)$", result.stdout)
+    report, = output_dir.glob("*.md")
+    assert "- In this game, Alpha made" in report.read_text(encoding="utf-8")
+    meta = json.loads(report.with_suffix(".json").read_text(encoding="utf-8"))
+    assert meta["model"] == "fake" and meta["prompt_version"] and meta["seed"] is not None
+
+
+def test_llm_not_running_gives_the_template_report(export_file, output_dir):
+    result = run(export_file, "-w", env_extra={"LLM_BASE_URL": "http://127.0.0.1:1/v1", "LLM_MODEL": "m"})
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.startswith("Errors: 0")
+    assert result.stdout.count("WARNING [llm_unavailable]") == 1
+    assert "Wording: 0 of " in result.stdout
+    report, = output_dir.glob("*.md")
+    assert "- Alpha made" in report.read_text(encoding="utf-8")
+    assert json.loads(report.with_suffix(".json").read_text(encoding="utf-8"))["model"] == "template"
+
+
+def test_incomplete_llm_settings_stop_the_program(export_file):
+    result = run(export_file, env_extra={"LLM_MODEL": "m"})
+    assert result.returncode == 1
+    assert "ERROR [config_invalid]" in result.stderr and "LLM_BASE_URL" in result.stderr
 
 
 # --- fatal errors ------------------------------------------------------------------------------------

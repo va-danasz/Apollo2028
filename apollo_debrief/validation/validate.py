@@ -3,6 +3,8 @@
 Works on any Report, whoever phrased it (the templates or, later, an LLM), and only lists the
 problems; the caller decides what to do about them.
 
+A text phrased by the LLM is also compared with the template sentence it replaces (check_rephrased).
+
 Not detected: evidence numbers used in each other's place (e.g. first and last day swapped), numbers
 written as words, made-up team names next to the real one, and judgements that use no banned phrase.
 """
@@ -15,11 +17,11 @@ from apollo_debrief.models import Fact, Report, Section
 from apollo_debrief.report.markdown import QUESTIONS_TITLE, SECTION_TITLES
 
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
-_MASK = " # "  # stands for a name or label taken out of the text; keeps the words around it apart
+_MASK = " # "  # stands for a name or label taken out of the text; keeps the surrounding words apart
 
 
 def _whole(phrases: list[str]) -> str:
-    """A pattern for any of the phrases as whole words, the longest first (so "Elite Hospital" before "Elite")."""
+    """A pattern for any of the phrases as whole words, the longest first (so "Ashford Hospital" before "Ashford")."""
     options = "|".join(re.escape(p) for p in sorted(phrases, key=len, reverse=True))
     return rf"(?<!\w)(?:{options})(?!\w)"
 
@@ -45,23 +47,31 @@ def _structure(report: Report, questions: int) -> list[DataIssue]:
     return [DataIssue(code=IssueCode.REPORT_STRUCTURE, message=p) for p in problems]
 
 
+def _labels(fact: Fact | None) -> list[str]:
+    return list(fact.params.values()) if fact else []
+
+
+def _mask_names(text: str, names: list[str]) -> tuple[str, list[str]]:
+    """The text without the names, and the names found in it."""
+    names = [n for n in names if n]
+    if not names:
+        return text, []
+    pattern = re.compile(_whole(names))
+    return pattern.sub(_MASK, text), pattern.findall(text)
+
+
 def check_text(text: str, fact: Fact | None, teams: list[str],
                banned_phrases: list[str]) -> list[tuple[IssueCode, str]]:
     """Problems of one sentence or question. fact=None: a general question, without team names or numbers."""
     if not text.strip():
         return [(IssueCode.REPORT_STRUCTURE, "empty text")]
     own_teams = fact.teams if fact else ()
-    labels = list(fact.params.values()) if fact else []
+    labels = _labels(fact)
     numbers = {str(n) for n in fact.evidence.values()} if fact else set()
     problems = []
 
     # Names and labels are taken out first: they may contain digits ("Team 7") or banned words ("Best Care").
-    names = [n for n in [*teams, *labels] if n]
-    mentioned: list[str] = []
-    if names:
-        pattern = re.compile(_whole(names))
-        mentioned = pattern.findall(text)
-        text = pattern.sub(_MASK, text)
+    text, mentioned = _mask_names(text, [*teams, *labels])
 
     problems += [(IssueCode.REPORT_TEAM_NAME, f"team '{t}' is not named") for t in own_teams if t not in mentioned]
     problems += [(IssueCode.REPORT_TEAM_NAME, f"another team, '{name}', is named")
@@ -71,4 +81,24 @@ def check_text(text: str, fact: Fact | None, teams: list[str],
     if banned_phrases:
         found = re.findall(_whole(banned_phrases), text, re.IGNORECASE)
         problems += [(IssueCode.REPORT_BANNED_PHRASE, f"banned phrase '{p}'") for p in dict.fromkeys(found)]
+    return problems
+
+
+def check_rephrased(original: str, text: str, fact: Fact | None, teams: list[str],
+                    banned_phrases: list[str]) -> list[tuple[IssueCode, str]]:
+    """Problems of a text that replaces `original`: those of check_text, and anything that got lost or changed form."""
+    problems = check_text(text, fact, teams, banned_phrases)
+    names = [*teams, *_labels(fact)]
+    old, old_names = _mask_names(original, names)
+    new, new_names = _mask_names(text, names)
+    kept = set(_NUMBER.findall(new))
+    problems += [(IssueCode.REPORT_NUMBER, f"the number {n} is missing")
+                 for n in dict.fromkeys(_NUMBER.findall(old)) if n not in kept]
+    problems += [(IssueCode.REPORT_STRUCTURE, f"'{label}' is missing")
+                 for label in dict.fromkeys(_labels(fact)) if label in old_names and label not in new_names]
+    if len(text.splitlines()) > 1:
+        problems.append((IssueCode.REPORT_STRUCTURE, "it has more than one line"))
+    if original.endswith("?") != text.endswith("?"):
+        problems.append((IssueCode.REPORT_STRUCTURE,
+                         "it should be a question" if original.endswith("?") else "it should not be a question"))
     return problems

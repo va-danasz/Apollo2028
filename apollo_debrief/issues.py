@@ -59,6 +59,9 @@ class IssueCode(StrEnum):
     GAME_LENGTH_UNKNOWN = "game_length_unknown"
     # rules step
     RULE_SKIPPED = "rule_skipped"
+    # LLM step
+    LLM_UNAVAILABLE = "llm_unavailable"
+    LLM_TEXT_REJECTED = "llm_text_rejected"
     # validation step: the text of the report
     REPORT_STRUCTURE = "report_structure"
     REPORT_TEAM_NAME = "report_team_name"
@@ -101,6 +104,10 @@ SEVERITY: dict[IssueCode, Severity] = {
     IssueCode.GAME_LENGTH_UNKNOWN: Severity.ERROR,
 
     IssueCode.RULE_SKIPPED: Severity.WARNING,  # a rule needs data that is missing (e.g. the game length)
+
+    # the template sentences are used instead, so the report is complete
+    IssueCode.LLM_UNAVAILABLE: Severity.WARNING,
+    IssueCode.LLM_TEXT_REJECTED: Severity.WARNING,
 
     # the report is still saved, but should not be used before this is fixed (usually a template in config/)
     IssueCode.REPORT_STRUCTURE: Severity.ERROR,

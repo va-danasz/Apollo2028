@@ -6,7 +6,15 @@ Requires **Python 3.13** (pinned in `.python-version`; the program refuses to ru
 ```bash
 python3.13 -m venv .venv
 .venv/bin/pip install -r requirements.txt
+cp -n .env.example .env   # then set your own values
 ```
+`.env` holds the address, model name and optional API key of the local LLM server. It is not in git; never put a
+real key in `.env.example`. Environment variables with the same names win over `.env`. Without
+these settings the report is made of template sentences.
+
+The server must have an OpenAI-compatible API (e.g. LM Studio, Ollama, llama.cpp) and run on your own machine or an
+internal server: the sentences sent to it contain real team names. If the server keeps logs, switch off logging of
+the requests' content.
 
 ## Usage
 ```bash
@@ -46,15 +54,16 @@ schema map, catalog and config, so editing `config/` does not change their resul
 
 | Folder            | What it checks                                                                                   |
 |-------------------|--------------------------------------------------------------------------------------------------|
-| `tests/config/`   | reading the YAML files and their error messages, the config models' rules, the action catalog, issue severities |
+| `tests/config/`   | reading the YAML files and the LLM settings, their error messages, the config models' rules, the action catalog, issue severities |
 | `tests/loading/`  | reading the export file, value parsing and fallback paths, actions, teams, session-level checks  |
 | `tests/features/` | game length, phases, quiet periods, busiest day, per-team features                               |
 | `tests/rules/`    | rules.yaml validation (kinds, sections, templates), each rule kind, sections of facts, fact order |
-| `tests/report/`   | picking the facts, filling the templates, the Markdown report                                    |
-| `tests/validation/` | checking the text: sections, team names, numbers, banned phrases                               |
+| `tests/report/`   | picking the facts and the questions, filling the templates, the Markdown report                  |
+| `tests/validation/` | checking the text: sections, team names, numbers, banned phrases, rephrased sentences          |
+| `tests/llm/`      | the LLM client against a small test server; phrasing the report with a mock LLM: retries, fallback |
 | `tests/store/`    | saving the report and its metadata, never overwriting                                            |
-| `tests/render/`   | the printed text (issue lists, session, teams, category table, features)                         |
-| `tests/cli/`      | `main.py` run as a separate program: flags, exit codes, broken config, wrong Python version      |
+| `tests/render/`   | the printed text (issue lists, session, teams, category table, features, facts), joining lists in a sentence |
+| `tests/cli/`      | `main.py` run as a separate program: flags, exit codes, broken config, wrong Python version, the LLM step with a fake server |
 
 `tests/cli/test_main.py` also runs the program on every `data/*.json` export found locally (only checks that it
 runs without a crash); without one that test is skipped.
@@ -87,15 +96,28 @@ The report uses only some of these facts (see below).
 
 With `--categories`: a table with one row per team and the number of actions in each category.
 
-The last line is the full path of the saved **debrief report**; the report itself is not printed. It is a
-Markdown file with the sections Opening, Middle game, Final stretch and
-Similar teams and outliers, and Questions for the debrief. Each section has the most important facts, at most one per team, written with
-the templates in `config/rules.yaml`. A section without facts gets one neutral sentence. The
+The last two lines say who wrote the sentences (`Wording:`) and give the full path of the saved **debrief report**;
+the report itself is not printed. It is a Markdown file with the sections Opening, Middle game, Final stretch,
+Similar teams and outliers, and Questions for the debrief. Each section has the most important facts, at most one per
+team, first written with the templates in `config/rules.yaml`. A section without facts gets one neutral sentence. The
 comparison section names teams that used a much larger share of their decisions on one category than the others.
 
 At the end are three **questions for the debrief**. At most two are about a fact in the report (the `question` of
 its rule in `config/rules.yaml`; at most one per rule and per team), the rest are general questions from
 `config/config.yaml`.
+
+If a local LLM is set in `.env`, it then rewrites these sentences and the questions about facts; general questions
+stay as they are. `llm.send_by` in `config/config.yaml` sets how much it gets at once: `line`, `section` or `report`.
+- Every line is checked on its own: it must pass the check below, and keep every number and label of its template
+  sentence.
+- A line that does not pass is asked for again (at most `llm.attempts` times). After that its template sentence is
+  kept: warning `[llm_text_rejected]`.
+- If the LLM gives no usable answer at all, the remaining template sentences are kept: warning `[llm_unavailable]`.
+
+The `Wording:` line says how many sentences the LLM wrote. For one run without the LLM:
+```bash
+LLM_BASE_URL= LLM_MODEL= LLM_API_KEY= .venv/bin/python main.py
+```
 
 The text is checked before it is saved: every section and question is there, each sentence names the team(s) its
 fact is about and no other team, every number is in the evidence of that fact, and none of the `banned_phrases` in
@@ -105,8 +127,8 @@ fixed. The check cannot see everything (e.g. two numbers swapped), so read the r
 
 The report is saved in `output/` (`output_dir` in `config/config.yaml`, or `--output`), as
 `<export name>_<date>_<time>.md`. Next to it, a `.json` file with the same name says how it was made: time,
-export file, fingerprints (hashes) of the export and of the config files, and the model (`template`: no LLM
-was used). Earlier reports are never overwritten. `output/` is not in git, because reports contain real team names.
+export file, fingerprints (hashes) of the export and of the config files, the model (`template`: no LLM
+sentence was used), the prompt version and the seed. Earlier reports are never overwritten. `output/` is not in git, because reports contain real team names.
 
 With `--actions` (`-a`), each team gets a header (number of actions, first and last action day, last day
 reached, end reason), followed by its actions sorted by purchase day, each with its category and readable name:
@@ -115,22 +137,22 @@ Errors: 0
 Warnings: 0
 Info: 3 (run with --info to list them)
 
-Owala (36 actions, first: day 2, last: day 335, reached day 364 of 364, end_reason: completed)
-  day   2  Dashboard unlocks   4-AIM Trends
-  day   3  Dashboard unlocks   HR Charts
+Maple (30 actions, first: day 1, last: day 340, reached day 364 of 364, end_reason: completed)
+  day   1  Dashboard unlocks   4-AIM Trends
+  day   4  Dashboard unlocks   HR Charts
   ...
 ```
 
 ## Configuration
 - `config/config.yaml`: tunable settings: the default export path, the output folder, the phase boundaries (as fractions
   of the game length), which quiet periods `--features` shows, and the report's title, number of facts per
-  section, sentence for empty sections and general questions,
-  and the phrases the report may not use.
+  section, sentence for empty sections and general questions, the phrases the report may not use, and how the LLM is
+  asked (how much at once, temperature, seed, attempts, thinking, length and time limits).
 - `config/schema_map.yaml`: where each field is found in the export (session metadata, team name,
   game length, last day reached, end reason, actions).
 - `config/actions.yaml`: the category and readable name of each action type. An action type that is
   not listed there is reported as a warning and counted under "Other". A category can be marked
-  `counts_as_decision: false` to leave it out of the timing features.
+  `counts_as_decision: false` to leave it out of the timing features and of the comparison of the teams' categories.
 - `config/rules.yaml`: the fact rules: what each looks for (its kind and settings), where its facts go in
   the report, their importance and a plain sentence template. The kinds and their evidence are listed at
   the top of the file. A template may only use placeholders its kind provides; this is checked at startup.

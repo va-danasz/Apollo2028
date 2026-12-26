@@ -1,22 +1,25 @@
-"""Read the files in config/ and validate them."""
+"""Read the files in config/ and the LLM settings (environment, .env) and validate them."""
 
 import hashlib
+import os
 import re
 from pathlib import Path
 
 import yaml
+from dotenv import dotenv_values
 from pydantic import BaseModel, ValidationError
 
-from apollo_debrief.config_models import ActionCatalog, Config, SchemaMap
+from apollo_debrief.config_models import ActionCatalog, Config, LlmSettings, SchemaMap
 from apollo_debrief.rules.kinds import RulesConfig
 
 ROOT = Path(__file__).resolve().parents[1]  # project root
 CONFIG_DIR = ROOT / "config"
+ENV_FILE = ROOT / ".env"  # optional, not in git; see .env.example
 CONFIG_FILES = ("config.yaml", "schema_map.yaml", "actions.yaml", "rules.yaml")
 
 
 class ConfigError(Exception):
-    """A config file is missing, is not valid YAML or does not match its model."""
+    """A config file or the LLM settings are missing, unreadable or do not match their model."""
 
 
 class _Loader(yaml.SafeLoader):
@@ -94,6 +97,28 @@ def load_action_catalog() -> ActionCatalog:
 
 def load_rules() -> RulesConfig:
     return _validated(RulesConfig, "rules.yaml")
+
+
+def load_llm_settings() -> LlmSettings | None:
+    """The LLM_* settings from the environment and .env; the environment wins. None if none of them is set.
+
+    An empty value counts as not set, so an empty variable in the environment switches off the one in .env.
+    """
+    try:
+        # interpolate=False: a "$" in a key stays as it is
+        values = {**dotenv_values(ENV_FILE, interpolate=False, encoding="utf-8"), **os.environ}
+    except OSError as e:
+        raise ConfigError(f"{ENV_FILE.name} cannot be opened ({e.strerror})") from e
+    except UnicodeDecodeError:
+        raise ConfigError(f"{ENV_FILE.name} is not UTF-8 text") from None
+    names = [field.alias for field in LlmSettings.model_fields.values()]
+    found = {name: values[name].strip() for name in names if (values.get(name) or "").strip()}
+    if not found:
+        return None
+    try:
+        return LlmSettings.model_validate(found)
+    except ValidationError as e:
+        raise ConfigError(f"the LLM settings (environment variables or {ENV_FILE.name}) are invalid:\n{e}") from e
 
 
 def files_hash(*paths: Path) -> str:

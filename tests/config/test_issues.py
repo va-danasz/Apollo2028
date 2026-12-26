@@ -34,7 +34,7 @@ def test_unknown_code_is_refused():
 
 def test_str_with_and_without_team():
     assert str(DataIssue(code=IssueCode.NO_TEAMS, message="nothing here")) == "nothing here"
-    assert str(DataIssue(code=IssueCode.BAD_FIELD, message="bad", team="Owala")) == "Team 'Owala': bad"
+    assert str(DataIssue(code=IssueCode.BAD_FIELD, message="bad", team="Maple")) == "Team 'Maple': bad"
 
 
 def test_severity_is_in_the_dump():

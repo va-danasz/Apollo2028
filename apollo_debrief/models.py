@@ -193,6 +193,16 @@ class Report(BaseModel):
     questions: list[Question]
 
 
+# --- LLM step ----------------------------------------------------------------
+
+class RephrasedReport(BaseModel):
+    """Output of the LLM step."""
+    report: Report  # texts the LLM could not phrase keep their template sentence
+    issues: list[DataIssue]  # problems found in this step only
+    accepted: int  # how many texts were phrased by the LLM...
+    total: int  # ...of how many it was asked to (general questions are not sent)
+
+
 # --- Store step --------------------------------------------------------------
 
 class ReportMetadata(BaseModel):
@@ -203,3 +213,4 @@ class ReportMetadata(BaseModel):
     config_hash: str  # all files in config/ together
     model: str = "template"  # the LLM that phrased the report; "template" = none
     prompt_version: str | None = None
+    seed: int | None = None  # of the first attempt at each text

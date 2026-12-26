@@ -138,8 +138,8 @@ def test_team_name_fallback_path():
 
 
 def test_team_name_is_stripped_and_numbers_accepted():
-    s = load(raw_export(raw_team("  Owala "), raw_team(42)))
-    assert [t.name for t in s.teams] == ["Owala", "42"]
+    s = load(raw_export(raw_team("  Maple "), raw_team(42)))
+    assert [t.name for t in s.teams] == ["Maple", "42"]
 
 
 # --- player counts -------------------------------------------------------------------------

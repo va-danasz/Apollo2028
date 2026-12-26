@@ -5,7 +5,8 @@
 #       label: <category name shown in reports>
 #       counts_as_decision: false   # optional, default true; false = not a management decision:
 #                                   # listed and counted per category, but left out of the timing
-#                                   # (phases, quiet periods, busiest day)
+#                                   # (phases, quiet periods, busiest day) and of the comparison
+#                                   # of the teams' categories (category_outlier in rules.yaml)
 #       actions:
 #         <action type, as in the export>: <action name shown in reports>
 #

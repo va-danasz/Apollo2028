@@ -149,6 +149,7 @@ def test_misspelled_key_is_refused(config_dir):
         "gaps: {min_length_days: 21, top_n: 2}\n"
         "report: {title: T, max_facts_per_section: 1, empty_section: E, "
         "questions: {total: 1, from_facts: 0, general: [Q]}}\n"
+        "llm: {send_by: line, temperature: 0, seed: 1, attempts: 1, max_tokens: 100, timeout_seconds: 5}\n"
         "validation: {banned_phrases: []}\n"
         "gap: {min_length_days: 21}\n",  # extra, misspelled key
         encoding="utf-8")
@@ -176,6 +177,7 @@ def test_valid_minimal_files(config_dir):
         "gaps: {min_length_days: 1, top_n: 1}\n"
         "report: {title: T, max_facts_per_section: 1, empty_section: E, "
         "questions: {total: 1, from_facts: 0, general: [Q]}}\n"
+        "llm: {send_by: line, temperature: 0, seed: 1, attempts: 1, max_tokens: 100, timeout_seconds: 5}\n"
         "validation: {banned_phrases: []}\n", encoding="utf-8")
     (config_dir / "schema_map.yaml").write_text(
         "session: {fields: {}}\n"

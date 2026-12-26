@@ -29,6 +29,9 @@ if RUNNING_PYTHON != REQUIRED_PYTHON:
 
 from apollo_debrief.features.compute import compute_features  # noqa: E402 (must come after the version check)
 from apollo_debrief.issues import DataIssue, IssueCode  # noqa: E402
+from apollo_debrief.llm.client import OpenAiCompatibleClient  # noqa: E402
+from apollo_debrief.llm.prompt import PROMPT_VERSION  # noqa: E402
+from apollo_debrief.llm.rephrase import rephrase_report  # noqa: E402
 from apollo_debrief.loading.adapter import extract_session  # noqa: E402
 from apollo_debrief.loading.loader import ExportError, load_export  # noqa: E402
 from apollo_debrief.models import ReportMetadata  # noqa: E402
@@ -51,6 +54,7 @@ from apollo_debrief.settings import (  # noqa: E402
     files_hash,
     load_action_catalog,
     load_config,
+    load_llm_settings,
     load_rules,
     load_schema_map,
 )
@@ -125,6 +129,7 @@ def main():
         schema_map = load_schema_map()
         catalog = load_action_catalog()
         rules = load_rules()
+        llm_settings = load_llm_settings()
     except ConfigError as e:
         fail(IssueCode.CONFIG_INVALID, str(e))
 
@@ -145,9 +150,22 @@ def main():
     features = compute_features(session, catalog, config)
     facts = evaluate_rules(features, rules, catalog)
     report = build_report(facts, rules, config.report)
-    problems = validate_report(report, [t.name for t in session.teams], config)
+    teams = [t.name for t in session.teams]
 
-    print(render_issues(session.issues + features.issues + facts.issues + problems, show_warnings=args.warnings,
+    llm_issues, llm_metadata, wording = [], {}, "template sentences (no LLM is set in .env)"
+    if llm_settings:
+        print(f"The LLM ({llm_settings.model}) is phrasing the report. This can take a few minutes...",
+              file=sys.stderr, flush=True)
+        result = rephrase_report(report, teams, OpenAiCompatibleClient(llm_settings, config.llm), config)
+        report, llm_issues = result.report, result.issues
+        wording = f"{result.accepted} of {result.total} sentences by the LLM ({llm_settings.model})"
+        if result.accepted < result.total:
+            wording += ", the others are template sentences"
+        if result.accepted:
+            llm_metadata = {"model": llm_settings.model, "prompt_version": PROMPT_VERSION, "seed": config.llm.seed}
+    problems = validate_report(report, teams, config)
+
+    print(render_issues(session.issues + features.issues + facts.issues + llm_issues + problems, show_warnings=args.warnings,
                         show_info=args.info, color=use_color(sys.stdout)))
     print()
     if args.session:
@@ -172,10 +190,11 @@ def main():
     try:
         metadata = ReportMetadata(created_at=datetime.now().astimezone().replace(microsecond=0),
                                   export_file=export_path.name, export_hash=files_hash(export_path),
-                                  config_hash=config_hash())
+                                  config_hash=config_hash(), **llm_metadata)
         report_path = save_report(markdown, metadata, output_dir)
     except OSError as e:
         fail(IssueCode.REPORT_NOT_SAVED, f"The report could not be saved in {output_dir}: {e}")
+    print(f"Wording: {wording}")
     print(f"Report saved: {report_path.resolve()}")
 
 

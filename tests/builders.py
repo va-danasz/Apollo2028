@@ -75,7 +75,7 @@ def make_catalog() -> ActionCatalog:
 
 
 def make_config(opening_until=0.15, final_from=0.80, min_length_days=21, top_n=2,
-                max_facts_per_section=3, from_facts=2) -> Config:
+                max_facts_per_section=3, from_facts=2, send_by="line") -> Config:
     return Config.model_validate({
         "fallback_export_path": "data/does_not_exist.json",
         "output_dir": "does_not_exist",
@@ -85,6 +85,7 @@ def make_config(opening_until=0.15, final_from=0.80, min_length_days=21, top_n=2
                    "empty_section": "Nothing here.",
                    "questions": {"total": 3, "from_facts": from_facts, "general": ["G1?", "G2?", "G3?"]}},
         "validation": {"banned_phrases": ["because", "due to", "best"]},
+        "llm": {"send_by": send_by, "temperature": 0, "seed": 1, "attempts": 3, "max_tokens": 100, "timeout_seconds": 5},
     })
 
 
@@ -96,7 +97,7 @@ def _put(d: dict, key: str, value) -> None:
 
 
 def raw_action(purchase_day, activation_day=_DEFAULT, pending_id=OMIT) -> dict:
-    """One action entry. By default it took effect 10 days after a valid purchase day.
+    """One action entry. By default, it took effect 10 days after a valid purchase day.
 
     activation_day=OMIT leaves the key out (a pending action); None writes null.
     """

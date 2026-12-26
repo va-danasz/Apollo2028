@@ -20,7 +20,7 @@ def test_files_and_content(tmp_path):
     assert path.read_text(encoding="utf-8") == "# Zoë\n"
     assert json.loads(path.with_suffix(".json").read_text(encoding="utf-8")) == {
         "created_at": "2026-12-22T14:30:05+01:00", "export_file": "game.json", "export_hash": "sha256:e",
-        "config_hash": "sha256:c", "model": "template", "prompt_version": None,
+        "config_hash": "sha256:c", "model": "template", "prompt_version": None, "seed": None,
     }
 
 

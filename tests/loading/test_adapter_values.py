@@ -46,8 +46,8 @@ def test_get_path_on_non_dict_root():
 # --- parsers -------------------------------------------------------------------------
 
 @pytest.mark.parametrize("value, expected", [
-    ("Owala", "Owala"),
-    ("  Owala  ", "Owala"),  # stripped
+    ("Maple", "Maple"),
+    ("  Maple  ", "Maple"),  # stripped
     ("", None),
     ("   ", None),
     (42, "42"),  # numeric ids
