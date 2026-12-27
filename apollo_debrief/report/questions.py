@@ -2,7 +2,7 @@
 
 from apollo_debrief.config_models import QuestionsConfig
 from apollo_debrief.models import Fact, Question
-from apollo_debrief.report.verbalize import question_template, verbalize_question
+from apollo_debrief.report.verbalize import verbalize_question
 from apollo_debrief.rules.kinds import RulesConfig
 
 
@@ -15,7 +15,7 @@ def facts_to_ask_about(facts: list[Fact], rules: RulesConfig, limit: int) -> lis
     """
     by_rule: dict[str, list[Fact]] = {}
     for fact in facts:
-        if question_template(fact, rules.rules[fact.rule_id]) is not None:
+        if rules.rules[fact.rule_id].part_for(fact).question is not None:
             by_rule.setdefault(fact.rule_id, []).append(fact)
 
     chosen: list[Fact] = []

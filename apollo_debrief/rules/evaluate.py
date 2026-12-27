@@ -85,7 +85,7 @@ def evaluate_rules(features: SessionFeatures, rules: RulesConfig, catalog: Actio
 
 def _fact(rule_id: str, rule, finding: Finding, features: SessionFeatures, catalog: ActionCatalog) -> Fact:
     evidence, params = dict(finding.evidence), dict(finding.params)
-    if rule.HAS_DAYS and not finding.members:  # a group's sentence does not mention such actions
+    if rule.part_for(finding).counts_non_decisions:
         team = next(t for t in features.teams if t.team == finding.teams[0])
         evidence[NON_DECISION_COUNT], names = non_decisions_on(finding.days, team, catalog)
         params |= names
@@ -94,9 +94,6 @@ def _fact(rule_id: str, rule, finding: Finding, features: SessionFeatures, catal
         section = section_by_days(finding.days, features.phases, rule.effective_span_policy)
     else:
         section = rule.section
-    importance = rule.importance
-    if finding.members and rule.group.importance is not None:
-        importance = rule.group.importance
     return Fact(
         rule_id=rule_id,
         section=section,
@@ -104,7 +101,7 @@ def _fact(rule_id: str, rule, finding: Finding, features: SessionFeatures, catal
         all_teams=not finding.teams,
         days=finding.days,
         phases=phases_of(finding.days, features.phases) if has_days else (),
-        importance=importance,
+        importance=rule.importance_of(finding),
         magnitude=finding.magnitude,
         evidence=evidence,
         params=params,

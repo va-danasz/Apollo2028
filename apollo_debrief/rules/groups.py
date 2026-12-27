@@ -117,7 +117,7 @@ class FirstDecisionGroup(GroupBase):
     template_same_day: str = Field(min_length=1)  # used instead of template if they all started on the same day
 
     EVIDENCE_KEYS = frozenset({"earliest_first_day", "latest_first_day"})
-    TEMPLATES: ClassVar[tuple[str, ...]] = ("template", "template_same_day", "question")
+    TEXTS = ("template", "template_same_day", "question")
 
     def template_for(self, evidence: dict[str, int]) -> str:
         same = evidence["earliest_first_day"] == evidence["latest_first_day"]

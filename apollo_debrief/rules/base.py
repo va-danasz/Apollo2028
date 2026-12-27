@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 
 from apollo_debrief.config_models import ActionCatalog
 from apollo_debrief.english_text import has_phrase
-from apollo_debrief.models import Section, SessionFeatures
+from apollo_debrief.models import Fact, Section, SessionFeatures
 
 BY_DAYS = "by_days"  # section value: the section follows from the phase of the fact's days
 
@@ -58,59 +58,89 @@ PhraseChoice = Annotated[list[Annotated[str, StringConstraints(strip_whitespace=
                          Field(min_length=1)]
 
 
-def check_placeholders(field: str, template: str, allowed: set[str], where: str) -> None:
-    unknown = template_fields(template) - allowed
-    if unknown:
-        raise ValueError(f"{field} uses {', '.join(f'{{{u}}}' for u in sorted(unknown))}, which "
-                         f"{where} does not provide there; allowed: "
-                         f"{', '.join(f'{{{a}}}' for a in sorted(allowed))}")
+class RulePart(BaseModel):
+    """What a rule and its `group` share: the texts for the facts they give, and what the texts may contain.
 
-
-class GroupBase(BaseModel):
-    """The `group` part of a rule: when several teams' findings become one fact, and its sentence (see groups.py)."""
+    RuleBase.part_for says which of the two a fact belongs to, so the other modules need not ask.
+    """
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    min_teams: int = Field(default=2, ge=2)
-    importance: int | None = Field(default=None, ge=1, le=5)  # None = the rule's own importance
     template: str = Field(min_length=1)
+    # Optional: an open, neutral question about the fact, for the end of the report. Same placeholders as `template`.
     question: str | None = Field(default=None, min_length=1)
 
-    EVIDENCE_KEYS: ClassVar[frozenset[str]]
-    PARAM_KEYS: ClassVar[frozenset[str]] = frozenset()
-    TEMPLATES: ClassVar[tuple[str, ...]] = ("template", "question")  # the settings with placeholders
-    TEAM_PLACEHOLDER: ClassVar[str] = "teams"
+    EVIDENCE_KEYS: ClassVar[frozenset[str]]  # every key a Finding's evidence has (see also evidence_keys)
+    PARAM_KEYS: ClassVar[frozenset[str]] = frozenset()  # every key a Finding's params have
+    TEAM_PLACEHOLDER: ClassVar[str | None]  # None for facts about all teams together
+    TEXTS: ClassVar[tuple[str, ...]] = ("template", "question")  # the settings with placeholders
 
     @model_validator(mode="after")
-    def _check(self):
-        for name in self.TEMPLATES:
-            if (text := getattr(self, name)) is not None:
-                check_placeholders(name, text, self.EVIDENCE_KEYS | self.PARAM_KEYS | {self.TEAM_PLACEHOLDER},
-                                   "this kind of group")
+    def _check_placeholders(self):
+        for name, text in self.texts().items():
+            allowed = self.placeholders_in(name)
+            if unknown := template_fields(text) - allowed:
+                raise ValueError(f"{name} uses {', '.join(f'{{{u}}}' for u in sorted(unknown))}, which "
+                                 f"{self.description} does not provide there; allowed: "
+                                 f"{', '.join(f'{{{a}}}' for a in sorted(allowed))}")
         return self
 
+    @property
+    def description(self) -> str:
+        """For error messages."""
+        raise NotImplementedError
+
+    @property
+    def counts_non_decisions(self) -> bool:
+        """Whether the facts say how many actions that are not decisions fell on their days, and which ones."""
+        return False
+
+    @property
+    def evidence_keys(self) -> frozenset[str]:
+        """Every evidence key of the facts: the kind's own, plus the non-decision count if they have it."""
+        return self.EVIDENCE_KEYS | {NON_DECISION_COUNT} if self.counts_non_decisions else self.EVIDENCE_KEYS
+
+    def texts(self) -> dict[str, str]:
+        """The settings with placeholders that are set."""
+        return {name: text for name in self.TEXTS if (text := getattr(self, name)) is not None}
+
+    def placeholders_in(self, name: str) -> frozenset[str]:
+        """What the text with this name may use."""
+        team = {self.TEAM_PLACEHOLDER} if self.TEAM_PLACEHOLDER is not None else set()
+        return self.evidence_keys | self.PARAM_KEYS | team
+
     def template_for(self, evidence: dict[str, int]) -> str:
+        """The template for a fact with this evidence."""
         return self.template
+
+
+class GroupBase(RulePart):
+    """The `group` part of a rule: when several teams' findings become one fact, and its sentence (see groups.py).
+
+    Its sentence does not mention actions that are not decisions.
+    """
+    min_teams: int = Field(default=2, ge=2)
+    importance: int | None = Field(default=None, ge=1, le=5)  # None = the rule's own importance
+
+    TEAM_PLACEHOLDER = "teams"
+
+    @property
+    def description(self) -> str:
+        return "this kind of group"
 
     def find(self, findings: list[Finding], features: SessionFeatures, catalog: ActionCatalog) -> list[Finding]:
         """The groups among the findings of one rule. Each has its findings as members."""
         raise NotImplementedError
 
 
-class RuleBase(BaseModel):
+class RuleBase(RulePart):
     """Settings every rule has, whatever its kind."""
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
     kind: str
     section: Section | Literal["by_days"]
     span_policy: SpanPolicy | None = None  # only with section: by_days (default: majority)
     importance: int = Field(ge=1, le=5)
-    template: str = Field(min_length=1)
     # Optional, only for kinds about days: used instead of `template` when actions that do not count as
     # a decision fall on the fact's days, so the sentence can mention them. Without it they are not mentioned.
     template_with_non_decisions: str | None = Field(default=None, min_length=1)
-
-    # Optional: an open, neutral question about the fact, for the end of the report. Same placeholders as `template`.
-    question: str | None = Field(default=None, min_length=1)
 
     # Optional: what the LLM must keep when it rephrases a sentence or question of this rule (or of its group).
     # Used only for the texts that have the first phrase of a list; one phrase of that list is enough.
@@ -119,11 +149,10 @@ class RuleBase(BaseModel):
     # Optional: one fact for several teams with the same pattern. Kinds that can be grouped set the type.
     group: None = None
 
-    EVIDENCE_KEYS: ClassVar[frozenset[str]]  # every key a Finding's evidence has (see also evidence_keys)
-    PARAM_KEYS: ClassVar[frozenset[str]] = frozenset()  # every key a Finding's params have
     HAS_DAYS: ClassVar[bool]  # findings carry days (needed for section: by_days)
     NEEDS_GAME_LENGTH: ClassVar[bool] = False
-    TEAM_PLACEHOLDER: ClassVar[str | None] = "team"  # None for kinds about all teams together
+    TEAM_PLACEHOLDER = "team"
+    TEXTS = ("template", "template_with_non_decisions", "question")
 
     @model_validator(mode="after")
     def _check(self):
@@ -135,33 +164,40 @@ class RuleBase(BaseModel):
             raise ValueError(f"template_with_non_decisions needs a kind about days; '{self.kind}' is not")
         if self.group is not None and (self.group.importance or self.importance) < self.importance:
             raise ValueError("the importance of group must not be lower than the rule's own importance")
-        allowed = self.evidence_keys | self.PARAM_KEYS
-        if self.TEAM_PLACEHOLDER is not None:
-            allowed |= {self.TEAM_PLACEHOLDER}
-        where = f"kind '{self.kind}'"
-        check_placeholders("template", self.template, allowed, where)
-        if self.question is not None:
-            check_placeholders("question", self.question, allowed, where)
-        if self.template_with_non_decisions is not None:
-            check_placeholders("template_with_non_decisions", self.template_with_non_decisions,
-                               allowed | NON_DECISION_PARAMS, where)
-        texts = [self.template, self.template_with_non_decisions, self.question]
-        if self.group is not None:
-            texts += [getattr(self.group, name) for name in self.group.TEMPLATES]
+        texts = [*self.texts().values(), *(self.group.texts().values() if self.group is not None else ())]
         for phrases in self.required_phrases:
-            if not any(has_phrase(text, phrases[:1]) for text in texts if text is not None):
+            if not any(has_phrase(text, phrases[:1]) for text in texts):
                 raise ValueError(f"required_phrases: '{phrases[0]}' is not in any template or question of the rule; "
                                  "the first phrase of a list must be the wording used there")
         return self
 
     @property
-    def evidence_keys(self) -> frozenset[str]:
-        """Every evidence key of this kind's facts: its own, plus the non-decision count for kinds about days."""
-        return self.EVIDENCE_KEYS | {NON_DECISION_COUNT} if self.HAS_DAYS else self.EVIDENCE_KEYS
+    def description(self) -> str:
+        return f"kind '{self.kind}'"
+
+    @property
+    def counts_non_decisions(self) -> bool:
+        return self.HAS_DAYS
 
     @property
     def effective_span_policy(self) -> SpanPolicy:
         return self.span_policy or SpanPolicy.MAJORITY
+
+    def part_for(self, found: Finding | Fact) -> RulePart:
+        """The part of the rule a finding or fact belongs to: `group` if it is about a group, or the rule itself."""
+        return self.group if found.members else self
+
+    def importance_of(self, found: Finding | Fact) -> int:
+        return self.part_for(found).importance or self.importance
+
+    def placeholders_in(self, name: str) -> frozenset[str]:
+        allowed = super().placeholders_in(name)
+        return allowed | NON_DECISION_PARAMS if name == "template_with_non_decisions" else allowed
+
+    def template_for(self, evidence: dict[str, int]) -> str:
+        if self.template_with_non_decisions is not None and evidence.get(NON_DECISION_COUNT, 0) > 0:
+            return self.template_with_non_decisions
+        return self.template
 
     def evaluate(self, features: SessionFeatures, catalog: ActionCatalog) -> list[Finding]:
         raise NotImplementedError
