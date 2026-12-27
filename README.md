@@ -98,8 +98,9 @@ With `--categories`: a table with one row per team and the number of actions in 
 
 The last two lines say who wrote the sentences (`Wording:`) and give the full path of the saved **debrief report**;
 the report itself is not printed. It is a Markdown file with the sections Opening, Middle game, Final stretch,
-Similar teams and outliers, and Questions for the debrief. Each section has the most important facts, at most one per
-team, first written with the templates in `config/rules.yaml`. A section without facts gets one neutral sentence. The
+Similar teams and outliers, and Questions for the debrief. Each section has a few facts, at most one per team. They
+are picked in two rounds: first one fact for each team, so that as many teams as possible are mentioned, then the
+most important of the rest. They are first written with the templates in `config/rules.yaml`. A section without facts gets one neutral sentence. The
 comparison section names teams that used a much larger share of their decisions on one category than the others.
 
 At the end are three **questions for the debrief**. At most two are about a fact in the report (the `question` of
