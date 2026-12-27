@@ -115,19 +115,43 @@ def test_blank_banned_phrase_is_refused():
 ])
 def test_rephrased_text(text, expected):
     f = fact(params={"category": "Training", "unused": "Staffing"})
-    found = check_rephrased("Ash made 9 decisions on Training by day 28.", text, f, TEAMS, BANNED_PHRASES)
+    found = check_rephrased("Ash made 9 decisions on Training by day 28.", text, f, TEAMS, BANNED_PHRASES, [])
     assert [problem for _, problem in found] == expected
 
 
 def test_rephrased_question_stays_a_question():
-    found = check_rephrased("What did Ash do?", "Tell us what Ash did.", fact(), TEAMS, BANNED_PHRASES)
+    found = check_rephrased("What did Ash do?", "Tell us what Ash did.", fact(), TEAMS, BANNED_PHRASES, [])
     assert found == [(IssueCode.REPORT_STRUCTURE, "it should be a question")]
 
 
 def test_digits_of_a_name_do_not_count_as_a_kept_number():
     f = fact("Team 7", evidence={"count": 7})
-    found = check_rephrased("Team 7 made 7 decisions.", "Team 7 made decisions.", f, TEAMS, BANNED_PHRASES)
+    found = check_rephrased("Team 7 made 7 decisions.", "Team 7 made decisions.", f, TEAMS, BANNED_PHRASES, [])
     assert found == [(NUMBER, "the number 7 is missing")]
+
+
+REQUIRED = [["at least", "or more"], ["typical"]]
+
+
+@pytest.mark.parametrize("original, text, expected", [
+    ("Ash made at least 9 decisions.", "At least 9 decisions were made by Ash.", []),
+    ("Ash made at least 9 decisions.", "Ash made 9 or more decisions.", []),  # the other way to say it
+    ("Ash made at least 9 decisions.", "Ash made 9 decisions.", ["it must say 'at least' or 'or more'"]),
+    ("Ash made at least 9 decisions.", "Ash made 9 decisions or moreover.", ["it must say 'at least' or 'or more'"]),
+    ("Ash made 9 decisions.", "By Ash: 9 decisions.", []),  # not in the template sentence, so not needed
+    ("Ash made 9 or more decisions.", "Ash made 9 decisions.", []),  # only the first phrase of a list counts there
+    ("The typical share of Ash: at least 9.", "Ash: 9.", ["it must say 'at least' or 'or more'", "it must say 'typical'"]),
+])
+def test_required_phrases(original, text, expected):
+    found = check_rephrased(original, text, fact(), TEAMS, BANNED_PHRASES, REQUIRED)
+    assert [problem for _, problem in found] == expected
+
+
+def test_a_name_or_label_does_not_count_as_a_required_phrase():
+    f = fact("Best Care", params={"category": "Typical care"})
+    found = check_rephrased("Best Care: the typical share of Typical care was 9.", "Best Care: Typical care, 9.", f,
+                            TEAMS, BANNED_PHRASES, REQUIRED)
+    assert [problem for _, problem in found] == ["it must say 'typical'"]
 
 
 # --- general questions, empty text ------------------------------------------------------------------

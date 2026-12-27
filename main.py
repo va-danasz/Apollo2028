@@ -156,7 +156,7 @@ def main():
     if llm_settings:
         print(f"The LLM ({llm_settings.model}) is phrasing the report. This can take a few minutes...",
               file=sys.stderr, flush=True)
-        result = rephrase_report(report, teams, OpenAiCompatibleClient(llm_settings, config.llm), config)
+        result = rephrase_report(report, teams, rules, OpenAiCompatibleClient(llm_settings, config.llm), config)
         report, llm_issues = result.report, result.issues
         wording = f"{result.accepted} of {result.total} sentences by the LLM ({llm_settings.model})"
         if result.accepted < result.total:

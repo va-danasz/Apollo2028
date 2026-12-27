@@ -185,3 +185,26 @@ def test_question_is_optional():
 def test_question_invalid(question):
     with pytest.raises(ValidationError, match="question|placeholder"):
         make_rules(r=rule(question=question))
+
+
+# --- required phrases -----------------------------------------------------------------------------
+
+@pytest.mark.parametrize("phrases", [
+    [["quiet", "silent"]],  # the template
+    [["what"]],  # the question, in another case
+    [["both"], ["quiet"]],  # the template of the group
+])
+def test_required_phrases_can_come_from_any_text_of_the_rule(phrases):
+    r = rule("no_decisions", template="{team} was quiet", question="What did {team} do?", required_phrases=phrases,
+             group={"template": "{teams} were both silent"})
+    assert make_rules(a=r).rules["a"].required_phrases == phrases
+
+
+@pytest.mark.parametrize("phrases", [
+    [["silent", "quiet"]],  # the first one is not the wording of the template
+    [["qui"]],  # not a whole word
+    [[]], [[" "]], ["quiet"],
+])
+def test_invalid_required_phrases(phrases):
+    with pytest.raises(ValidationError, match="required_phrases"):
+        make_rules(a=rule("no_decisions", template="{team} was quiet", required_phrases=phrases))

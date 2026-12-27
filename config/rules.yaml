@@ -21,6 +21,11 @@
 #                              # and {non_decision_categories} (e.g. "Dashboard unlocks").
 #       question: "..."        # optional: an open, neutral question about the fact, for the end of the report;
 #                              # same placeholders as template. At most one question per rule is used.
+#       required_phrases:      # optional: words the LLM must keep, because without them the sentence would be false
+#         - [at least, or more]  # or lose its point. Each list has different ways to say the same thing: one is
+#                              # enough. The first one must be the wording of the template (or question, or group);
+#                              # the list is used only for texts that have it. Whole words, upper or lower case.
+#                              # Keep it to what is needed: every list makes the LLM's wording less free.
 #       group:                 # optional: also make one fact for several teams with the same pattern (see below)
 #         ...
 #       ...                    # the kind's own settings
@@ -100,6 +105,8 @@ rules:
     template: "{team} made its first decision on day {first_decision_day}."
     template_with_non_decisions: "{team} made its first decision on day {first_decision_day}. Before that, its only actions were: {non_decision_labels}."
     question: "How did {team} use the time before its first decision on day {first_decision_day}?"
+    required_phrases:
+      - [first, started, began, until]
     group:
       max_days_apart: 7
       template: "{teams} made their first decisions between day {earliest_first_day} and day {latest_first_day}."
@@ -112,6 +119,10 @@ rules:
     importance: 5
     template: "{team} made no decisions during the game."
     question: "What was {team} paying attention to during the game?"
+    required_phrases:
+      - &no_decisions [no decisions, no decision, any decisions, any decision, without decisions, without a decision,
+                       without making decisions, without making a decision, without deciding, not make a decision,
+                       didn't make a decision, not decide]
     group:
       template: "{teams} made no decisions during the game."
       question: "What were {teams} paying attention to during the game?"
@@ -124,6 +135,8 @@ rules:
     template: "{team} made no decisions from day {first_quiet_day} to day {last_quiet_day} ({length} days)."
     template_with_non_decisions: "{team} made no decisions from day {first_quiet_day} to day {last_quiet_day} ({length} days). Its only actions in that time were: {non_decision_labels}."
     question: "What was {team} paying attention to between day {first_quiet_day} and day {last_quiet_day}?"
+    required_phrases:
+      - *no_decisions
     group:
       importance: 4
       min_overlap: 0.5
@@ -140,6 +153,9 @@ rules:
     template: "{team} had the longest quiet period of all teams: no decisions from day {first_quiet_day} to day {last_quiet_day} ({length} days)."
     template_with_non_decisions: "{team} had the longest quiet period of all teams: no decisions from day {first_quiet_day} to day {last_quiet_day} ({length} days). Its only actions in that time were: {non_decision_labels}."
     question: "What was {team} paying attention to between day {first_quiet_day} and day {last_quiet_day}?"
+    required_phrases:
+      - *no_decisions
+      - [longest, longer than any other, longer than every other, longer than all other, longer than the other]
 
   quiet_end:
     kind: quiet_period
@@ -150,6 +166,9 @@ rules:
     template: "{team} made no decisions in its last {length} days, from day {first_quiet_day} to day {last_quiet_day}."
     template_with_non_decisions: "{team} made no decisions in its last {length} days, from day {first_quiet_day} to day {last_quiet_day}. Its only actions in that time were: {non_decision_labels}."
     question: "How did {team} approach the last {length} days of the game?"
+    required_phrases:
+      - *no_decisions
+      - [last, final, end of the game, to the end, until the end]
     group:
       importance: 4
       min_overlap: 0.5
@@ -165,6 +184,9 @@ rules:
     min_decisions: 8
     template: "{team} made {decisions_in_period} of its {decisions} decisions between day {first_busy_day} and day {last_busy_day}."
     question: "What was happening for {team} between day {first_busy_day} and day {last_busy_day}?"
+    required_phrases:
+      - [at least, or more, no fewer than, no less than, a minimum of]   # in the group's sentence
+      - [each, both, every one, all, apiece]
     group:
       min_overlap: 0.5
       min_common_days: 10
@@ -179,6 +201,11 @@ rules:
     min_count: 3
     template: "{team} used {share}% of its decisions on {category} ({category_decisions} of {decisions}). For the other teams, the typical share was {others_share}%."
     question: "What was {team} aiming for with its decisions on {category}?"
+    required_phrases:
+      - [typical, typically]   # not average, usual or normal: these mean something else
+      - [other teams, others, rest of the teams, remaining teams]
+      - [at least, or more, no fewer than, no less than, a minimum of]   # in the group's sentence
+      - [each, both, every one, all, apiece]
     group:
       importance: 4
       template: "{teams} each used at least {min_share}% of their decisions on {category}. For the other teams, the typical share was {others_share}%."
@@ -191,9 +218,15 @@ rules:
     importance: 2
     max_fraction: 0.15    # 364-day game: every team started by day 55
     template: "All {team_count} teams had made their first decision by day {latest_first_day}."
+    required_phrases:
+      - [all, every, each]
+      - [by day, no later than, on or before, within]
 
   most_used_category:
     kind: top_category
     section: compare
     importance: 2
     template: "Of the {decisions} decisions of all {team_count} teams, {category_decisions} ({share}%) were about {category}, more than any other category."
+    required_phrases:
+      - [all, every, across, together, in total, combined]
+      - [more than any other, most, largest, top]

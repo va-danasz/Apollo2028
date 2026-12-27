@@ -12,18 +12,13 @@ written as words, made-up team names next to the real one, and judgements that u
 import re
 
 from apollo_debrief.config_models import Config
+from apollo_debrief.english_text import has_phrase, whole_words
 from apollo_debrief.issues import DataIssue, IssueCode
 from apollo_debrief.models import Fact, Report, Section
 from apollo_debrief.report.markdown import QUESTIONS_TITLE, SECTION_TITLES
 
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 _MASK = " # "  # stands for a name or label taken out of the text; keeps the surrounding words apart
-
-
-def _whole(phrases: list[str]) -> str:
-    """A pattern for any of the phrases as whole words, the longest first (so "Ashford Hospital" before "Ashford")."""
-    options = "|".join(re.escape(p) for p in sorted(phrases, key=len, reverse=True))
-    return rf"(?<!\w)(?:{options})(?!\w)"
 
 
 def validate_report(report: Report, teams: list[str], config: Config) -> list[DataIssue]:
@@ -56,7 +51,7 @@ def _mask_names(text: str, names: list[str]) -> tuple[str, list[str]]:
     names = [n for n in names if n]
     if not names:
         return text, []
-    pattern = re.compile(_whole(names))
+    pattern = re.compile(whole_words(names))
     return pattern.sub(_MASK, text), pattern.findall(text)
 
 
@@ -79,14 +74,18 @@ def check_text(text: str, fact: Fact | None, teams: list[str],
     problems += [(IssueCode.REPORT_NUMBER, f"the number {n} is not in the evidence")
                  for n in dict.fromkeys(_NUMBER.findall(text)) if n not in numbers]
     if banned_phrases:
-        found = re.findall(_whole(banned_phrases), text, re.IGNORECASE)
+        found = re.findall(whole_words(banned_phrases), text, re.IGNORECASE)
         problems += [(IssueCode.REPORT_BANNED_PHRASE, f"banned phrase '{p}'") for p in dict.fromkeys(found)]
     return problems
 
 
-def check_rephrased(original: str, text: str, fact: Fact | None, teams: list[str],
-                    banned_phrases: list[str]) -> list[tuple[IssueCode, str]]:
-    """Problems of a text that replaces `original`: those of check_text, and anything that got lost or changed form."""
+def check_rephrased(original: str, text: str, fact: Fact | None, teams: list[str], banned_phrases: list[str],
+                    required_phrases: list[list[str]]) -> list[tuple[IssueCode, str]]:
+    """Problems of a text that replaces `original`: those of check_text, and anything that got lost or changed form.
+
+    required_phrases: from the fact's rule. If the first phrase of a list is in `original`, the text must have
+    at least one of the list.
+    """
     problems = check_text(text, fact, teams, banned_phrases)
     names = [*teams, *_labels(fact)]
     old, old_names = _mask_names(original, names)
@@ -96,6 +95,8 @@ def check_rephrased(original: str, text: str, fact: Fact | None, teams: list[str
                  for n in dict.fromkeys(_NUMBER.findall(old)) if n not in kept]
     problems += [(IssueCode.REPORT_STRUCTURE, f"'{label}' is missing")
                  for label in dict.fromkeys(_labels(fact)) if label in old_names and label not in new_names]
+    problems += [(IssueCode.REPORT_STRUCTURE, f"it must say {' or '.join(repr(p) for p in phrases)}")
+                 for phrases in required_phrases if has_phrase(old, phrases[:1]) and not has_phrase(new, phrases)]
     if len(text.splitlines()) > 1:
         problems.append((IssueCode.REPORT_STRUCTURE, "it has more than one line"))
     if original.endswith("?") != text.endswith("?"):

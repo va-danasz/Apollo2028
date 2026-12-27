@@ -190,7 +190,7 @@ def test_default_output_folder_is_in_the_project(project_copy, export_file):
 def test_invalid_report_is_an_error_but_is_saved(project_copy, export_file, output_dir):
     rules = project_copy / "config" / "rules.yaml"
     text = rules.read_text(encoding="utf-8")
-    rules.write_text(text.replace("no decisions from", "failed to decide from"), encoding="utf-8")
+    rules.write_text(text.replace("no decisions from", "failed, no decisions from"), encoding="utf-8")
     result = run(export_file, main=project_copy / "main.py")
     assert result.returncode == 0, result.stderr
     assert not result.stdout.startswith("Errors: 0")

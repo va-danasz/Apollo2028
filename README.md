@@ -114,7 +114,8 @@ its rule in `config/rules.yaml`; at most one per rule and per team), the rest ar
 If a local LLM is set in `.env`, it then rewrites these sentences and the questions about facts; general questions
 stay as they are. `llm.send_by` in `config/config.yaml` sets how much it gets at once: `line`, `section` or `report`.
 - Every line is checked on its own: it must pass the check below, and keep every number and label of its template
-  sentence.
+  sentence, and the words without which it would be false or lose its point (`required_phrases` in `config/rules.yaml`,
+  e.g. "at least" or "or more").
 - A line that does not pass is asked for again (at most `llm.attempts` times). After that its template sentence is
   kept: warning `[llm_text_rejected]`.
 - If the LLM gives no usable answer at all, the remaining template sentences are kept: warning `[llm_unavailable]`.

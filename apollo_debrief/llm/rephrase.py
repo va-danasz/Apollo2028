@@ -13,14 +13,17 @@ from apollo_debrief.llm.client import LlmClient, LlmError
 from apollo_debrief.llm.prompt import line_prompt, line_system_prompt, lines_prompt, lines_system_prompt, read_lines
 from apollo_debrief.models import Question, RephrasedReport, Report, Statement
 from apollo_debrief.report.markdown import QUESTIONS_TITLE, SECTION_TITLES
+from apollo_debrief.rules.kinds import RulesConfig
 from apollo_debrief.validation.validate import check_rephrased
 
 Item = Statement | Question
 Check = Callable[[Item, str], list[str]]  # (the template sentence's item, the new text) -> problems
 
 
-def rephrase_report(report: Report, teams: list[str], llm: LlmClient, config: Config) -> RephrasedReport:
+def rephrase_report(report: Report, teams: list[str], rules: RulesConfig, llm: LlmClient,
+                    config: Config) -> RephrasedReport:
     """A new report; the given one is not changed. `teams`: every team in the session.
+    `rules`: only for their required_phrases; the LLM never gets the rules.
 
     General questions stay as they are in the config. If the LLM gives no usable answer to any attempt at
     a line, it is not asked again: the remaining lines keep their template sentence.
@@ -32,7 +35,8 @@ def rephrase_report(report: Report, teams: list[str], llm: LlmClient, config: Co
 
     def check(item: Item, text: str) -> list[str]:
         return [problem for _, problem in
-                check_rephrased(item.text, text, item.fact, teams, config.validation.banned_phrases)]
+                check_rephrased(item.text, text, item.fact, teams, config.validation.banned_phrases,
+                                rules.rules[item.fact.rule_id].required_phrases)]
 
     issues: list[DataIssue] = []
     accepted = 0

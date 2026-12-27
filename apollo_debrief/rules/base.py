@@ -3,11 +3,12 @@
 from dataclasses import dataclass, field
 from enum import StrEnum
 from string import Formatter
-from typing import ClassVar, Literal
+from typing import Annotated, ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from apollo_debrief.config_models import ActionCatalog
+from apollo_debrief.english_text import has_phrase
 from apollo_debrief.models import Section, SessionFeatures
 
 BY_DAYS = "by_days"  # section value: the section follows from the phase of the fact's days
@@ -50,6 +51,11 @@ def template_fields(template: str) -> set[str]:
                              f"{':' + spec if spec else ''}}} must be a plain name, e.g. {{team}}")
         fields.add(name)
     return fields
+
+
+# Different ways to say the same thing, e.g. ["at least", "or more"]. The first one is the wording of the template.
+PhraseChoice = Annotated[list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]],
+                         Field(min_length=1)]
 
 
 def check_placeholders(field: str, template: str, allowed: set[str], where: str) -> None:
@@ -106,6 +112,10 @@ class RuleBase(BaseModel):
     # Optional: an open, neutral question about the fact, for the end of the report. Same placeholders as `template`.
     question: str | None = Field(default=None, min_length=1)
 
+    # Optional: what the LLM must keep when it rephrases a sentence or question of this rule (or of its group).
+    # Used only for the texts that have the first phrase of a list; one phrase of that list is enough.
+    required_phrases: list[PhraseChoice] = []
+
     # Optional: one fact for several teams with the same pattern. Kinds that can be grouped set the type.
     group: None = None
 
@@ -135,6 +145,13 @@ class RuleBase(BaseModel):
         if self.template_with_non_decisions is not None:
             check_placeholders("template_with_non_decisions", self.template_with_non_decisions,
                                allowed | NON_DECISION_PARAMS, where)
+        texts = [self.template, self.template_with_non_decisions, self.question]
+        if self.group is not None:
+            texts += [getattr(self.group, name) for name in self.group.TEMPLATES]
+        for phrases in self.required_phrases:
+            if not any(has_phrase(text, phrases[:1]) for text in texts if text is not None):
+                raise ValueError(f"required_phrases: '{phrases[0]}' is not in any template or question of the rule; "
+                                 "the first phrase of a list must be the wording used there")
         return self
 
     @property
