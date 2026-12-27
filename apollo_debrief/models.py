@@ -3,7 +3,7 @@
 from datetime import datetime
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field
+from pydantic import BaseModel, ConfigDict, computed_field, model_validator
 
 from apollo_debrief.issues import DataIssue
 
@@ -153,17 +153,27 @@ class Fact(BaseModel):
 
     rule_id: str
     section: Section  # where it goes in the report
-    teams: tuple[str, ...] = Field(min_length=1)
+    teams: tuple[str, ...]  # several for a group; empty only if all_teams
+    all_teams: bool = False  # about all teams together, without naming them ("All 9 teams...")
+    days: tuple[int, int] | None = None  # first and last day it is about; None if it is not about days
     # When it happened: every phase the fact's days touch, in game order; empty if it is not about days.
     phases: tuple[PhaseName, ...] = ()
     importance: int  # from the rule (1-5)
     magnitude: float  # how strong the pattern is (e.g. days of a quiet period); for ordering only, never shown
     evidence: dict[str, int]  # display-ready (already rounded) numbers the sentence may contain
     params: dict[str, str] = {}  # other values the sentence may contain (e.g. a category label)
+    members: tuple["Fact", ...] = ()  # only for a group: the facts it was made of, one per team
+
+    @model_validator(mode="after")
+    def _teams_or_all(self):
+        if self.all_teams == bool(self.teams):
+            raise ValueError("a fact needs teams, or all_teams, but not both")
+        return self
 
 
 class SessionFacts(BaseModel):
-    """Output of the Rules step. Facts are ordered by section, then importance and magnitude (highest first)."""
+    """Output of the Rules step. Facts are ordered by section, then importance (highest first), groups before
+    single teams, then magnitude (highest first)."""
     facts: list[Fact]
     issues: list[DataIssue]  # problems found in this step only
 

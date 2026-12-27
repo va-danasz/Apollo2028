@@ -102,6 +102,51 @@ def test_select_fact_about_several_teams_covers_all_of_them():
     assert selected[Section.FINAL] == [c_final]
 
 
+def group(*members, section=Section.OPENING, importance=3) -> Fact:
+    return Fact(rule_id="r", section=section, teams=tuple(t for m in members for t in m.teams),
+                importance=importance, magnitude=1, evidence={}, members=members)
+
+
+def test_select_never_uses_a_group_with_its_members():
+    a, b = fact("A", section=Section.MIDDLE), fact("B", section=Section.FINAL)
+    pair = group(a, b, section=Section.FINAL)
+    selected = select_facts([a, pair, b], 3)
+    assert selected[Section.FINAL] == [pair]  # goes before its members, even in a later section
+    assert selected[Section.MIDDLE] == []
+
+
+def test_select_never_uses_the_same_days_of_a_team_twice():
+    def period(name, days, **settings):
+        return fact(name, **settings).model_copy(update={"days": days})
+
+    longest = period("A", (200, 364), section=Section.MIDDLE, rule_id="longest", importance=5)
+    end = period("A", (200, 364), section=Section.FINAL, rule_id="end")
+    earlier = period("A", (20, 60), rule_id="end")
+    other = period("B", (200, 364), section=Section.FINAL, rule_id="end")
+    selected = select_facts([earlier, longest, end, other], 3)
+    assert selected == {Section.OPENING: [earlier], Section.MIDDLE: [longest], Section.FINAL: [other],
+                        Section.COMPARE: []}
+    # also inside a group (which goes first here, because it is the only fact about B)
+    pair = group(end, other, section=Section.FINAL)
+    selected = select_facts([longest, pair], 3)
+    assert (selected[Section.MIDDLE], selected[Section.FINAL]) == ([], [pair])
+
+
+def test_select_uses_the_members_if_the_group_does_not_fit():
+    a, b = fact("A"), fact("B")
+    pair = group(a, b)
+    major = fact("A", rule_id="major", importance=5)
+    assert select_facts([major, pair, a, b], 3)[Section.OPENING] == [major, b]
+
+
+def test_select_fact_about_all_teams_blocks_no_team():
+    everyone = Fact(rule_id="all", section=Section.OPENING, teams=(), all_teams=True, importance=5, magnitude=0,
+                    evidence={})
+    a, b = fact("A"), fact("B")
+    assert select_facts([everyone, a, b], 3)[Section.OPENING] == [everyone, a, b]
+    assert select_facts([everyone, a, b], 2)[Section.OPENING] == [a, b]  # teams are covered first
+
+
 def test_select_without_facts_has_every_section():
     assert select_facts([], 3) == {s: [] for s in Section}
 

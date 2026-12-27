@@ -1,4 +1,4 @@
-"""What every rule kind shares: the common settings, the template checks and the Finding a kind returns."""
+"""What every rule kind and group shares: the common settings, the template checks and the Finding they return."""
 
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -30,12 +30,13 @@ class SpanPolicy(StrEnum):
 
 @dataclass(frozen=True)
 class Finding:
-    """What a rule found for one team, before it becomes a Fact."""
-    team: str
+    """What a rule found, before it becomes a Fact."""
+    teams: tuple[str, ...]  # one team; several for a group; empty = about all teams together
     evidence: dict[str, int]
     magnitude: float  # for ordering only
     days: tuple[int, int] | None = None  # first and last day the finding is about (both included)
     params: dict[str, str] = field(default_factory=dict)  # other values for the sentence, e.g. a category label
+    members: tuple["Finding", ...] = ()  # only for a group: the findings it is made of
 
 
 def template_fields(template: str) -> set[str]:
@@ -49,6 +50,44 @@ def template_fields(template: str) -> set[str]:
                              f"{':' + spec if spec else ''}}} must be a plain name, e.g. {{team}}")
         fields.add(name)
     return fields
+
+
+def check_placeholders(field: str, template: str, allowed: set[str], where: str) -> None:
+    unknown = template_fields(template) - allowed
+    if unknown:
+        raise ValueError(f"{field} uses {', '.join(f'{{{u}}}' for u in sorted(unknown))}, which "
+                         f"{where} does not provide there; allowed: "
+                         f"{', '.join(f'{{{a}}}' for a in sorted(allowed))}")
+
+
+class GroupBase(BaseModel):
+    """The `group` part of a rule: when several teams' findings become one fact, and its sentence (see groups.py)."""
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    min_teams: int = Field(default=2, ge=2)
+    importance: int | None = Field(default=None, ge=1, le=5)  # None = the rule's own importance
+    template: str = Field(min_length=1)
+    question: str | None = Field(default=None, min_length=1)
+
+    EVIDENCE_KEYS: ClassVar[frozenset[str]]
+    PARAM_KEYS: ClassVar[frozenset[str]] = frozenset()
+    TEMPLATES: ClassVar[tuple[str, ...]] = ("template", "question")  # the settings with placeholders
+    TEAM_PLACEHOLDER: ClassVar[str] = "teams"
+
+    @model_validator(mode="after")
+    def _check(self):
+        for name in self.TEMPLATES:
+            if (text := getattr(self, name)) is not None:
+                check_placeholders(name, text, self.EVIDENCE_KEYS | self.PARAM_KEYS | {self.TEAM_PLACEHOLDER},
+                                   "this kind of group")
+        return self
+
+    def template_for(self, evidence: dict[str, int]) -> str:
+        return self.template
+
+    def find(self, findings: list[Finding], features: SessionFeatures, catalog: ActionCatalog) -> list[Finding]:
+        """The groups among the findings of one rule. Each has its findings as members."""
+        raise NotImplementedError
 
 
 class RuleBase(BaseModel):
@@ -67,11 +106,14 @@ class RuleBase(BaseModel):
     # Optional: an open, neutral question about the fact, for the end of the report. Same placeholders as `template`.
     question: str | None = Field(default=None, min_length=1)
 
+    # Optional: one fact for several teams with the same pattern. Kinds that can be grouped set the type.
+    group: None = None
+
     EVIDENCE_KEYS: ClassVar[frozenset[str]]  # every key a Finding's evidence has (see also evidence_keys)
     PARAM_KEYS: ClassVar[frozenset[str]] = frozenset()  # every key a Finding's params have
     HAS_DAYS: ClassVar[bool]  # findings carry days (needed for section: by_days)
     NEEDS_GAME_LENGTH: ClassVar[bool] = False
-    TEAM_PLACEHOLDER: ClassVar[str] = "team"  # "teams" for kinds whose facts are about several teams
+    TEAM_PLACEHOLDER: ClassVar[str | None] = "team"  # None for kinds about all teams together
 
     @model_validator(mode="after")
     def _check(self):
@@ -81,21 +123,19 @@ class RuleBase(BaseModel):
             raise ValueError(f"span_policy is used only with section: {BY_DAYS}")
         if self.template_with_non_decisions is not None and not self.HAS_DAYS:
             raise ValueError(f"template_with_non_decisions needs a kind about days; '{self.kind}' is not")
-        allowed = self.evidence_keys | self.PARAM_KEYS | {self.TEAM_PLACEHOLDER}
-        self._check_placeholders("template", self.template, allowed)
+        if self.group is not None and (self.group.importance or self.importance) < self.importance:
+            raise ValueError("the importance of group must not be lower than the rule's own importance")
+        allowed = self.evidence_keys | self.PARAM_KEYS
+        if self.TEAM_PLACEHOLDER is not None:
+            allowed |= {self.TEAM_PLACEHOLDER}
+        where = f"kind '{self.kind}'"
+        check_placeholders("template", self.template, allowed, where)
         if self.question is not None:
-            self._check_placeholders("question", self.question, allowed)
+            check_placeholders("question", self.question, allowed, where)
         if self.template_with_non_decisions is not None:
-            self._check_placeholders("template_with_non_decisions", self.template_with_non_decisions,
-                                     allowed | NON_DECISION_PARAMS)
+            check_placeholders("template_with_non_decisions", self.template_with_non_decisions,
+                               allowed | NON_DECISION_PARAMS, where)
         return self
-
-    def _check_placeholders(self, field: str, template: str, allowed: set[str]) -> None:
-        unknown = template_fields(template) - allowed
-        if unknown:
-            raise ValueError(f"{field} uses {', '.join(f'{{{u}}}' for u in sorted(unknown))}, which kind "
-                             f"'{self.kind}' does not provide there; allowed: "
-                             f"{', '.join(f'{{{a}}}' for a in sorted(allowed))}")
 
     @property
     def evidence_keys(self) -> frozenset[str]:

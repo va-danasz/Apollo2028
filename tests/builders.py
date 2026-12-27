@@ -179,10 +179,14 @@ def rule(kind="quiet_period", **settings) -> dict:
         "no_decisions": {"section": "opening", "template": "{team}"},
         "quiet_period": {"section": "by_days", "min_length_days": 21,
                          "template": "{team}: {first_quiet_day}-{last_quiet_day} ({length})"},
+        "longest_quiet_period": {"section": "by_days", "min_length_days": 60, "min_lead_days": 20,
+                                 "template": "{team}: {length}"},
         "busy_period": {"section": "by_days", "window_days": 30, "min_decisions": 3,
                         "template": "{team}: {decisions_in_period}"},
         "category_outlier": {"section": "compare", "min_difference": 15, "min_count": 1,
                              "template": "{team}: {category} {share}"},
+        "all_started": {"section": "opening", "max_fraction": 0.15, "template": "{team_count}: {latest_first_day}"},
+        "top_category": {"section": "compare", "template": "{team_count} teams: {category} {share}"},
     }[kind]
     return {"kind": kind, "importance": 3, **defaults, **settings}
 

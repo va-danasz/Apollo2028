@@ -37,6 +37,14 @@ def test_team_names(text, expected):
     assert problems(text) == expected
 
 
+def test_fact_about_all_teams_names_no_team():
+    everyone = Fact(rule_id="r", section=Section.OPENING, teams=(), all_teams=True, importance=3, magnitude=1,
+                    evidence={"team_count": 5})
+    assert problems("All 5 teams made a decision.", everyone) == []
+    assert problems("All 5 teams, also Ash, made a decision.", everyone) == [NAME]
+    assert problems("All 6 teams made a decision.", everyone) == [NUMBER]
+
+
 def test_every_team_of_the_fact_must_be_named():
     pair = fact("Ash", "*Stars*")
     assert problems("Ash and *Stars* made 9 decisions.", pair) == []

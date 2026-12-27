@@ -42,6 +42,15 @@ def test_importance_decides_which_rules_ask_but_not_the_order():
     assert asked(*facts) == [("x", "A"), ("z", "C")]
 
 
+def test_a_group_has_its_own_question():
+    rules = make_rules(x=rule("no_decisions", question="{team}?", group={"template": "{teams}", "question": "{teams}??"}),
+                       y=rule("no_decisions", question="{team}?", group={"template": "{teams}"}))
+    pairs = [Fact(rule_id=r, section=Section.OPENING, teams=("A", "B"), importance=3, magnitude=0, evidence={},
+                  members=(fact(r, "A"), fact(r, "B"))) for r in "xy"]
+    questions = make_questions(pairs, rules, make_config().report.questions)
+    assert [q.text for q in questions] == ["A and B??", "G1?", "G2?"]  # y has no question for a group
+
+
 def test_rules_without_a_question_are_skipped():
     assert asked(fact("silent", "A", importance=5), fact("x", "A")) == [("x", "A")]
 

@@ -228,5 +228,10 @@ def test_render_facts():
     ]
 
 
+def test_render_fact_about_all_teams():
+    f = Fact(rule_id="all", section=Section.OPENING, teams=(), all_teams=True, importance=2, magnitude=0, evidence={})
+    assert "  [opening] all (importance 2): all teams" in render_facts(SessionFacts(facts=[f], issues=[]))
+
+
 def test_render_no_facts():
     assert render_facts(SessionFacts(facts=[], issues=[])) == "Facts: 0"

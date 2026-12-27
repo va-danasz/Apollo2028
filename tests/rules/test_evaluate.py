@@ -234,3 +234,5 @@ def test_fact_is_frozen_and_needs_a_team():
         fact.importance = 5
     with pytest.raises(ValidationError):
         Fact(rule_id="r", section=Section.OPENING, teams=(), importance=3, magnitude=1, evidence={})
+    with pytest.raises(ValidationError):
+        Fact(rule_id="r", section=Section.OPENING, teams=("A",), all_teams=True, importance=3, magnitude=1, evidence={})

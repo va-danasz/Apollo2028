@@ -129,12 +129,56 @@ def test_outliers_need_the_game_length():
     assert result.facts == [] and codes(result.issues) == [IssueCode.RULE_SKIPPED]
 
 
+# --- longest_quiet_period ----------------------------------------------------------------------
+
+def quiet(name, length, **extra):
+    """A team whose longest quiet period has this many days, from day 11 (then a decision every 10 days)."""
+    return team(name, action(1), action(10), *(action(d) for d in range(11 + length, 365, 10)), **extra)
+
+
+def longest(*teams, **settings) -> list[tuple]:
+    return [(f.teams, f.evidence["first_quiet_day"], f.evidence["last_quiet_day"], f.evidence["length"])
+            for f in facts(*teams, r=rule("longest_quiet_period", **settings))]
+
+
+def test_longest_quiet_period():
+    f, = facts(quiet("A", 40), quiet("B", 146), quiet("C", 106), r=rule("longest_quiet_period"))
+    assert f.teams == ("B",) and f.days == (11, 156) and f.section == Section.MIDDLE
+    assert f.evidence == {"first_quiet_day": 11, "last_quiet_day": 156, "length": 146, "non_decision_actions": 0}
+
+
+def test_longest_quiet_period_limits():
+    teams = quiet("A", 80), quiet("B", 60)
+    assert longest(*teams, min_length_days=80, min_lead_days=20) == [(("A",), 11, 90, 80)]
+    assert longest(*teams, min_length_days=81) == []
+    assert longest(*teams, min_lead_days=21) == []
+    assert longest(quiet("A", 80), quiet("B", 80), min_lead_days=1) == []  # no single longest one
+
+
+def test_longest_is_compared_with_every_kind_of_quiet_period():
+    late, stops = team("Late", *(action(d) for d in range(200, 365, 10))), team("Quiet end", action(1), action(150))
+    assert longest(quiet("A", 146), late) == [(("Late",), 1, 199, 199)]
+    assert longest(quiet("A", 146), stops) == [(("Quiet end",), 151, 364, 214)]
+
+
+def test_longest_ignores_the_days_after_a_team_stopped_playing():
+    stopped = team("Stopped", action(1), action(5), current_day=250)  # days 6-250 without a decision
+    assert longest(quiet("A", 100), stopped) == [(("A",), 11, 110, 100)]
+
+
+def test_no_longest_quiet_period_without_a_fair_comparison():
+    assert longest(quiet("A", 146)) == []
+    assert longest(quiet("A", 146), team("Idle")) == []  # Idle was quiet all game
+
+
 # --- settings ----------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("kind, bad", [
     ("busy_period", {"window_days": 0}),
     ("busy_period", {"min_decisions": 1}),
     ("busy_period", {"template": "{category}"}),
+    ("longest_quiet_period", {"min_length_days": 0}),
+    ("longest_quiet_period", {"min_lead_days": 0}),
     ("category_outlier", {"min_difference": 0}),
     ("category_outlier", {"min_count": 0}),
     ("category_outlier", {"section": "by_days"}),

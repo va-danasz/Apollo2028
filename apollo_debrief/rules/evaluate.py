@@ -58,8 +58,12 @@ def non_decisions_on(days: tuple[int, int], team: TeamFeatures,
 def evaluate_rules(features: SessionFeatures, rules: RulesConfig, catalog: ActionCatalog) -> SessionFacts:
     """Every fact of every rule.
 
-    Order: section (report order), then importance and magnitude (highest first), then rule id and
-    team order. Facts that tie on all of these keep the order the rule found them in.
+    A group (several teams with the same pattern) is a fact of its own, next to the facts it is made of;
+    which of them the report uses is decided later (report/select.py).
+
+    Order: section (report order), then importance (highest first), groups before single teams, magnitude
+    (highest first), then rule id and team order. Facts that tie on all of these keep the order the rule
+    found them in.
     """
     issues: list[DataIssue] = []
     facts: list[Fact] = []
@@ -68,18 +72,21 @@ def evaluate_rules(features: SessionFeatures, rules: RulesConfig, catalog: Actio
             issues.append(DataIssue(code=IssueCode.RULE_SKIPPED,
                                     message=f"rule '{rule_id}' was not evaluated: the game length is unknown"))
             continue
-        facts += [_fact(rule_id, rule, finding, features, catalog) for finding in rule.evaluate(features, catalog)]
+        findings = rule.evaluate(features, catalog)
+        if rule.group is not None:
+            findings = findings + rule.group.find(findings, features, catalog)
+        facts += [_fact(rule_id, rule, finding, features, catalog) for finding in findings]
 
     team_order = {t.team: i for i, t in enumerate(features.teams)}
-    facts.sort(key=lambda f: (SECTION_ORDER.index(f.section), -f.importance, -f.magnitude, f.rule_id,
+    facts.sort(key=lambda f: (SECTION_ORDER.index(f.section), -f.importance, not f.members, -f.magnitude, f.rule_id,
                               [team_order[t] for t in f.teams]))
     return SessionFacts(facts=facts, issues=issues)
 
 
 def _fact(rule_id: str, rule, finding: Finding, features: SessionFeatures, catalog: ActionCatalog) -> Fact:
     evidence, params = dict(finding.evidence), dict(finding.params)
-    if rule.HAS_DAYS:
-        team = next(t for t in features.teams if t.team == finding.team)
+    if rule.HAS_DAYS and not finding.members:  # a group's sentence does not mention such actions
+        team = next(t for t in features.teams if t.team == finding.teams[0])
         evidence[NON_DECISION_COUNT], names = non_decisions_on(finding.days, team, catalog)
         params |= names
     has_days = finding.days is not None and features.phases
@@ -87,13 +94,19 @@ def _fact(rule_id: str, rule, finding: Finding, features: SessionFeatures, catal
         section = section_by_days(finding.days, features.phases, rule.effective_span_policy)
     else:
         section = rule.section
+    importance = rule.importance
+    if finding.members and rule.group.importance is not None:
+        importance = rule.group.importance
     return Fact(
         rule_id=rule_id,
         section=section,
-        teams=(finding.team,),
+        teams=finding.teams,
+        all_teams=not finding.teams,
+        days=finding.days,
         phases=phases_of(finding.days, features.phases) if has_days else (),
-        importance=rule.importance,
+        importance=importance,
         magnitude=finding.magnitude,
         evidence=evidence,
         params=params,
+        members=tuple(_fact(rule_id, rule, m, features, catalog) for m in finding.members),
     )

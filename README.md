@@ -57,7 +57,7 @@ schema map, catalog and config, so editing `config/` does not change their resul
 | `tests/config/`   | reading the YAML files and the LLM settings, their error messages, the config models' rules, the action catalog, issue severities |
 | `tests/loading/`  | reading the export file, value parsing and fallback paths, actions, teams, session-level checks  |
 | `tests/features/` | game length, phases, quiet periods, busiest day, per-team features                               |
-| `tests/rules/`    | rules.yaml validation (kinds, sections, templates), each rule kind, sections of facts, fact order |
+| `tests/rules/`    | rules.yaml validation (kinds, sections, templates), each rule kind, groups of teams, sections of facts, fact order |
 | `tests/report/`   | picking the facts and the questions, filling the templates, the Markdown report                  |
 | `tests/validation/` | checking the text: sections, team names, numbers, banned phrases, rephrased sentences          |
 | `tests/llm/`      | the LLM client against a small test server; phrasing the report with a mock LLM: retries, fallback |
@@ -92,7 +92,9 @@ the busiest day count only decisions: categories marked `counts_as_decision: fal
 
 With `--rules`: every fact found by the rules in `config/rules.yaml`, in report order (section, then
 importance), each with its evidence (the numbers the report may mention) and the phases it touches.
-The report uses only some of these facts (see below).
+The report uses only some of these facts (see below). When a rule finds the same pattern for several teams (e.g. quiet
+at the same time), there is one more fact about all of them, next to the single ones. A fact about all teams together
+is marked `all teams`.
 
 With `--categories`: a table with one row per team and the number of actions in each category.
 
@@ -100,8 +102,10 @@ The last two lines say who wrote the sentences (`Wording:`) and give the full pa
 the report itself is not printed. It is a Markdown file with the sections Opening, Middle game, Final stretch,
 Similar teams and outliers, and Questions for the debrief. Each section has a few facts, at most one per team. They
 are picked in two rounds: first one fact for each team, so that as many teams as possible are mentioned, then the
-most important of the rest. They are first written with the templates in `config/rules.yaml`. A section without facts gets one neutral sentence. The
-comparison section names teams that used a much larger share of their decisions on one category than the others.
+most important of the rest. A fact about a group of teams is used instead of the facts of its teams, never together with
+them; the same period of a team is not mentioned twice either. It gives only their common numbers (e.g. the days when none of them made a decision). They are first written with the templates in `config/rules.yaml`. A section without facts gets one neutral sentence. The
+comparison section names teams that used a much larger share of their decisions on one category than the others, and
+may give the most used category of the whole session.
 
 At the end are three **questions for the debrief**. At most two are about a fact in the report (the `question` of
 its rule in `config/rules.yaml`; at most one per rule and per team), the rest are general questions from
@@ -155,7 +159,8 @@ Maple (30 actions, first: day 1, last: day 340, reached day 364 of 364, end_reas
   not listed there is reported as a warning and counted under "Other". A category can be marked
   `counts_as_decision: false` to leave it out of the timing features and of the comparison of the teams' categories.
 - `config/rules.yaml`: the fact rules: what each looks for (its kind and settings), where its facts go in
-  the report, their importance and a plain sentence template. The kinds and their evidence are listed at
+  the report, their importance and a plain sentence template. The optional `group` part of a rule sets when several teams
+  get one common fact (e.g. `min_overlap` and `min_common_days` for quiet periods). The kinds and their evidence are listed at
   the top of the file. A template may only use placeholders its kind provides; this is checked at startup.
   Actions that do not count as a decision (e.g. dashboard unlocks) never break a quiet period; a rule with a
   `template_with_non_decisions` mentions them when they fall on the fact's days, a rule without one does not.

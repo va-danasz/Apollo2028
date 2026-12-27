@@ -12,7 +12,8 @@
 #       importance: 3          # 1-5; higher = more likely to be picked for the report
 #       template: "..."        # the sentence; {team} and the kind's evidence can be used as placeholders
 #       template_with_non_decisions: "..."
-#                              # optional, only for kinds about days (first_decision, quiet_period, busy_period):
+#                              # optional, only for kinds about days (first_decision, quiet_period, longest_quiet_period,
+#                              # busy_period):
 #                              # used instead of template when actions that do not count as a decision
 #                              # (counts_as_decision: false in actions.yaml, e.g. dashboard unlocks) fall
 #                              # on the fact's days. Leave it out to not mention such actions at all.
@@ -20,6 +21,8 @@
 #                              # and {non_decision_categories} (e.g. "Dashboard unlocks").
 #       question: "..."        # optional: an open, neutral question about the fact, for the end of the report;
 #                              # same placeholders as template. At most one question per rule is used.
+#       group:                 # optional: also make one fact for several teams with the same pattern (see below)
+#         ...
 #       ...                    # the kind's own settings
 #
 # Kinds about days also give {non_decision_actions}: how many such actions fell on the fact's days.
@@ -34,6 +37,10 @@
 #                   settings: min_length_days, gap_kinds: list of between | before_first | after_last
 #                   (default [between]); after_last is used only for teams that played to the end.
 #                   evidence: first_quiet_day, last_quiet_day, length
+#   longest_quiet_period  the longest quiet period of the session, if it stands out. All quiet periods of all
+#                   teams are compared, whatever their gap kind. No fact if a team made no decisions at all.
+#                   settings: min_length_days, min_lead_days (how much longer than any other team's longest one)
+#                   evidence: first_quiet_day, last_quiet_day, length
 #   busy_period     the window_days days in a row with the team's most decisions, if at least min_decisions.
 #                   At most one per team; its days run from the first to the last decision in the window.
 #                   settings: window_days, min_decisions
@@ -45,6 +52,42 @@
 #                   decisions in the category)
 #                   evidence: category_decisions, decisions (in the whole game), share and others_share (in %)
 #                   also: {category}, the category's label
+#   all_started     every team made its first decision within the first max_fraction of the game.
+#                   About all teams together (at least 3): no {team}, no group.
+#                   settings: max_fraction (above 0, at most 1)
+#                   evidence: team_count, latest_first_day
+#   top_category    the category with the most decisions of all teams together (nothing if there is a tie).
+#                   About all teams together (at least 3): no {team}, no group.
+#                   evidence: team_count, category_decisions, decisions, share (in %)
+#                   also: {category}, the category's label
+#
+# Groups: when a rule finds the same pattern for several teams, `group` makes one more fact, about all of them.
+# The report uses either the group or its single facts, never both. Its sentence has the common numbers only.
+#
+#       group:
+#         min_teams: 2         # optional, at least 2 (default 2)
+#         importance: 4        # optional, at least the rule's own importance (default: the same)
+#         template: "..."      # {teams} (e.g. "A, B and C") and the evidence of the group (see below)
+#         question: "..."      # optional; without it no question is asked about a group
+#         ...                  # settings that decide which teams belong together:
+#
+#   quiet_period    teams that were quiet at the same time. The section follows from the common days.
+#                   settings: min_overlap (above 0, at most 1): the common days are at least this part of each
+#                             team's own quiet period, so a very long one is not grouped with short ones
+#                             min_common_days: and at least this many days
+#                   evidence: first_common_day, last_common_day, common_days
+#   busy_period     teams that were busy at the same time.
+#                   settings: min_overlap, min_common_days, as above
+#                   evidence: first_busy_day, last_busy_day (of all their busy periods together),
+#                             min_decisions_each (each team made at least this many decisions between them)
+#   first_decision  teams whose first decisions came close to each other.
+#                   settings: max_days_apart (between the earliest and the latest)
+#                             template_same_day: the sentence if they all started on the same day
+#                   evidence: earliest_first_day, latest_first_day
+#   no_decisions    every team without decisions. No settings, no evidence.
+#   category_outlier  teams that stand out in the same category, if at least 2 other teams are left to compare with.
+#                   evidence: min_share (each team's share is at least this), others_share (in %)
+#                   also: {category}
 #
 # Templates describe what a team did, never why, without praise or criticism.
 
@@ -57,6 +100,11 @@ rules:
     template: "{team} made its first decision on day {first_decision_day}."
     template_with_non_decisions: "{team} made its first decision on day {first_decision_day}. Before that, its only actions were: {non_decision_labels}."
     question: "How did {team} use the time before its first decision on day {first_decision_day}?"
+    group:
+      max_days_apart: 7
+      template: "{teams} made their first decisions between day {earliest_first_day} and day {latest_first_day}."
+      template_same_day: "{teams} made their first decisions on day {earliest_first_day}."
+      question: "How did {teams} use the time before their first decisions?"
 
   no_decisions:
     kind: no_decisions
@@ -64,6 +112,9 @@ rules:
     importance: 5
     template: "{team} made no decisions during the game."
     question: "What was {team} paying attention to during the game?"
+    group:
+      template: "{teams} made no decisions during the game."
+      question: "What were {teams} paying attention to during the game?"
 
   long_quiet_period:
     kind: quiet_period
@@ -72,6 +123,22 @@ rules:
     min_length_days: 40
     template: "{team} made no decisions from day {first_quiet_day} to day {last_quiet_day} ({length} days)."
     template_with_non_decisions: "{team} made no decisions from day {first_quiet_day} to day {last_quiet_day} ({length} days). Its only actions in that time were: {non_decision_labels}."
+    question: "What was {team} paying attention to between day {first_quiet_day} and day {last_quiet_day}?"
+    group:
+      importance: 4
+      min_overlap: 0.5
+      min_common_days: 20
+      template: "{teams} made no decisions from day {first_common_day} to day {last_common_day} ({common_days} days)."
+      question: "What were {teams} paying attention to between day {first_common_day} and day {last_common_day}?"
+
+  longest_quiet_period:   # the same days are never mentioned twice, so this replaces the fact of long_quiet_period
+    kind: longest_quiet_period
+    section: by_days
+    importance: 5
+    min_length_days: 60
+    min_lead_days: 20
+    template: "{team} had the longest quiet period of all teams: no decisions from day {first_quiet_day} to day {last_quiet_day} ({length} days)."
+    template_with_non_decisions: "{team} had the longest quiet period of all teams: no decisions from day {first_quiet_day} to day {last_quiet_day} ({length} days). Its only actions in that time were: {non_decision_labels}."
     question: "What was {team} paying attention to between day {first_quiet_day} and day {last_quiet_day}?"
 
   quiet_end:
@@ -83,6 +150,12 @@ rules:
     template: "{team} made no decisions in its last {length} days, from day {first_quiet_day} to day {last_quiet_day}."
     template_with_non_decisions: "{team} made no decisions in its last {length} days, from day {first_quiet_day} to day {last_quiet_day}. Its only actions in that time were: {non_decision_labels}."
     question: "How did {team} approach the last {length} days of the game?"
+    group:
+      importance: 4
+      min_overlap: 0.5
+      min_common_days: 20
+      template: "{teams} made no decisions in the last {common_days} days, from day {first_common_day} to day {last_common_day}."
+      question: "How did {teams} approach the last {common_days} days of the game?"
 
   busy_period:
     kind: busy_period
@@ -92,6 +165,11 @@ rules:
     min_decisions: 8
     template: "{team} made {decisions_in_period} of its {decisions} decisions between day {first_busy_day} and day {last_busy_day}."
     question: "What was happening for {team} between day {first_busy_day} and day {last_busy_day}?"
+    group:
+      min_overlap: 0.5
+      min_common_days: 10
+      template: "{teams} each made at least {min_decisions_each} decisions between day {first_busy_day} and day {last_busy_day}."
+      question: "What was happening for {teams} between day {first_busy_day} and day {last_busy_day}?"
 
   category_focus:
     kind: category_outlier
@@ -101,3 +179,21 @@ rules:
     min_count: 3
     template: "{team} used {share}% of its decisions on {category} ({category_decisions} of {decisions}). For the other teams, the typical share was {others_share}%."
     question: "What was {team} aiming for with its decisions on {category}?"
+    group:
+      importance: 4
+      template: "{teams} each used at least {min_share}% of their decisions on {category}. For the other teams, the typical share was {others_share}%."
+      question: "What were {teams} aiming for with their decisions on {category}?"
+
+  # About all teams together, so that the report says something even if no team stands out.
+  everyone_started:
+    kind: all_started
+    section: opening
+    importance: 2
+    max_fraction: 0.15    # 364-day game: every team started by day 55
+    template: "All {team_count} teams had made their first decision by day {latest_first_day}."
+
+  most_used_category:
+    kind: top_category
+    section: compare
+    importance: 2
+    template: "Of the {decisions} decisions of all {team_count} teams, {category_decisions} ({share}%) were about {category}, more than any other category."

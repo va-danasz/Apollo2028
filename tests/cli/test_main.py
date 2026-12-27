@@ -190,7 +190,7 @@ def test_default_output_folder_is_in_the_project(project_copy, export_file):
 def test_invalid_report_is_an_error_but_is_saved(project_copy, export_file, output_dir):
     rules = project_copy / "config" / "rules.yaml"
     text = rules.read_text(encoding="utf-8")
-    rules.write_text(text.replace("{team} made no decisions from", "{team} failed to decide from"), encoding="utf-8")
+    rules.write_text(text.replace("no decisions from", "failed to decide from"), encoding="utf-8")
     result = run(export_file, main=project_copy / "main.py")
     assert result.returncode == 0, result.stderr
     assert not result.stdout.startswith("Errors: 0")
@@ -248,7 +248,7 @@ def test_report_phrased_by_the_llm(export_file, output_dir, llm_env):
     assert "The LLM (fake) is phrasing the report" in result.stderr
     assert re.search(r"(?m)^Wording: (\d+) of \1 sentences by the LLM \(fake\)$", result.stdout)
     report, = output_dir.glob("*.md")
-    assert "- In this game, Alpha made" in report.read_text(encoding="utf-8")
+    assert "- In this game, Alpha had the longest quiet period" in report.read_text(encoding="utf-8")
     meta = json.loads(report.with_suffix(".json").read_text(encoding="utf-8"))
     assert meta["model"] == "fake" and meta["prompt_version"] and meta["seed"] is not None
 
@@ -260,7 +260,7 @@ def test_llm_not_running_gives_the_template_report(export_file, output_dir):
     assert result.stdout.count("WARNING [llm_unavailable]") == 1
     assert "Wording: 0 of " in result.stdout
     report, = output_dir.glob("*.md")
-    assert "- Alpha made" in report.read_text(encoding="utf-8")
+    assert "- Alpha had the longest quiet period" in report.read_text(encoding="utf-8")
     assert json.loads(report.with_suffix(".json").read_text(encoding="utf-8"))["model"] == "template"
 
 

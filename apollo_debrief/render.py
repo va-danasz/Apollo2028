@@ -144,7 +144,7 @@ def render_facts(facts: SessionFacts) -> str:
     for f in facts.facts:
         evidence = ", ".join(f"{k} {v}" for k, v in f.evidence.items()) or "-"
         phases = ", ".join(PHASE_LABELS[p] for p in f.phases) or "-"
-        lines.append(f"  [{f.section}] {f.rule_id} (importance {f.importance}): {', '.join(f.teams)}")
+        lines.append(f"  [{f.section}] {f.rule_id} (importance {f.importance}): {', '.join(f.teams) or 'all teams'}")
         lines.append(f"      evidence: {evidence}; phases: {phases}")
         lines += [f"      {k}: {v}" for k, v in f.params.items()]
     return "\n".join(lines)
