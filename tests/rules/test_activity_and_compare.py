@@ -166,6 +166,11 @@ def test_longest_ignores_the_days_after_a_team_stopped_playing():
     assert longest(quiet("A", 100), stopped) == [(("A",), 11, 110, 100)]
 
 
+def test_no_longest_quiet_period_if_no_team_had_a_quiet_day():
+    every_day = [action(d) for d in range(1, 365)]
+    assert longest(team("A", *every_day), team("B", *every_day), min_length_days=1, min_lead_days=1) == []
+
+
 def test_no_longest_quiet_period_without_a_fair_comparison():
     assert longest(quiet("A", 146)) == []
     assert longest(quiet("A", 146), team("Idle")) == []  # Idle was quiet all game

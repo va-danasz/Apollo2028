@@ -13,8 +13,14 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from apollo_debrief.rules.compare import CategoryOutlierRule, LongestQuietPeriodRule
-from apollo_debrief.rules.timing import BusyPeriodRule, FirstDecisionRule, NoDecisionsRule, QuietPeriodRule
+from apollo_debrief.rules.compare import CategoryOutlierRule
+from apollo_debrief.rules.timing import (
+    BusyPeriodRule,
+    FirstDecisionRule,
+    LongestQuietPeriodRule,
+    NoDecisionsRule,
+    QuietPeriodRule,
+)
 from apollo_debrief.rules.whole_session import AllStartedRule, TopCategoryRule
 
 RuleSpec = Annotated[FirstDecisionRule | NoDecisionsRule | QuietPeriodRule | BusyPeriodRule | CategoryOutlierRule
