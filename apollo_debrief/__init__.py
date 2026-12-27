@@ -18,4 +18,4 @@ rounding.py and english_text.py (small helpers), render.py (the text printed on 
 # Saved with every report. MAJOR.MINOR.PATCH: raise MINOR when the reports or their .json change (e.g. a new
 # kind of fact), PATCH for a fix or a change that cannot be seen in them. Changes in config/ need no new version
 # (config_hash shows them), and the prompts have their own (llm/prompt.py).
-__version__ = "0.1.2"
+__version__ = "0.1.3"

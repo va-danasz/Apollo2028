@@ -48,5 +48,6 @@ class CategoryOutlierRule(RuleBase):
                     evidence={"category_decisions": t.category_counts[category], "decisions": t.decisions,
                               "share": round_half_up(shares[t.team]), "others_share": round_half_up(others)},
                     magnitude=float(difference),
-                    params={"category": catalog.category_label(category)}))
+                    params={"category": catalog.category_label(category)},
+                    category=category))
         return findings

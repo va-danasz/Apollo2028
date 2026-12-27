@@ -145,3 +145,14 @@ def test_two_catalogs_do_not_share_their_index():
     assert other.lookup("hire_doctor") is None
     assert make_catalog().lookup("hire_doctor") is not None
     assert CATALOG_DICT["categories"]["staffing"]["actions"]["hire_doctor"] == "Hire Physician"
+
+
+@pytest.mark.parametrize("first, second, match", [
+    ("Staffing", "Staffing", "'a' and 'b' have the same label"),
+    ("Staffing", " staffing", "'a' and 'b' have the same label"),
+    ("Staffing", "Other", "'other' and 'b' have the same label"),  # the label of unknown action types
+])
+def test_two_categories_cannot_have_the_same_label(first, second, match):
+    with pytest.raises(ValidationError, match=match):
+        ActionCatalog.model_validate({"categories": {"a": {"label": first, "actions": {}},
+                                                     "b": {"label": second, "actions": {}}}})

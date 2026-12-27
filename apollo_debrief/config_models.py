@@ -168,7 +168,12 @@ class ActionCatalog(_Strict):
     def _build_index(self):
         if OTHER_CATEGORY in self.categories:
             raise ValueError(f"'{OTHER_CATEGORY}' is reserved for action types missing from the catalog")
+        # Reports name a category only by its label, so two with the same one could not be told apart.
+        labels = {OTHER_CATEGORY_LABEL.casefold(): OTHER_CATEGORY}
         for category_id, category in self.categories.items():
+            same = labels.setdefault(category.label.strip().casefold(), category_id)
+            if same != category_id:
+                raise ValueError(f"categories '{same}' and '{category_id}' have the same label, '{category.label}'")
             for action_type, label in category.actions.items():
                 if action_type in self._index:
                     raise ValueError(f"action type '{action_type}' is listed in both "
