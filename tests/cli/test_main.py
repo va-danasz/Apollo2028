@@ -251,6 +251,11 @@ def test_report_phrased_by_the_llm(export_file, output_dir, llm_env):
     assert "- In this game, Alpha had the longest quiet period" in report.read_text(encoding="utf-8")
     meta = json.loads(report.with_suffix(".json").read_text(encoding="utf-8"))
     assert meta["model"] == "fake" and meta["prompt_version"] and meta["seed"] is not None
+    assert re.fullmatch(r"\d+\.\d+\.\d+", meta["program_version"])
+    # the .json lists exactly the lines of the report
+    assert [line["text"] for line in meta["lines"]] == [
+        line.removeprefix("- ") for line in report.read_text(encoding="utf-8").splitlines() if line.startswith("- ")]
+    assert {line["written_by"] for line in meta["lines"]} == {"llm", "config"}
 
 
 def test_llm_not_running_gives_the_template_report(export_file, output_dir):

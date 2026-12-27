@@ -11,7 +11,7 @@ from apollo_debrief.config_models import Config
 from apollo_debrief.issues import DataIssue, IssueCode
 from apollo_debrief.llm.client import LlmClient, LlmError
 from apollo_debrief.llm.prompt import line_prompt, line_system_prompt, lines_prompt, lines_system_prompt, read_lines
-from apollo_debrief.models import Question, RephrasedReport, Report, Statement
+from apollo_debrief.models import Question, RejectedText, RephrasedReport, Report, Statement
 from apollo_debrief.report.markdown import QUESTIONS_TITLE, SECTION_TITLES
 from apollo_debrief.rules.kinds import RulesConfig
 from apollo_debrief.validation.validate import check_rephrased
@@ -46,6 +46,8 @@ def rephrase_report(report: Report, teams: list[str], rules: RulesConfig, llm: L
             for i, (place, item) in enumerate(batch):
                 text = answers[i] if answers else None
                 problems = check(item, text) if text is not None else []
+                if problems:
+                    item.rejected.append(RejectedText(text=text, problems=problems))
                 if text is None or problems:
                     text, problems = _ask_alone(item, problems, check, llm, config)
                 if problems:
@@ -53,7 +55,7 @@ def rephrase_report(report: Report, teams: list[str], rules: RulesConfig, llm: L
                         f'{place}: the template sentence "{item.text}" was kept; '
                         f'the LLM\'s last text was "{text}" ({"; ".join(problems)})')))
                 else:
-                    item.text = text
+                    item.template_text, item.text = item.text, text
                     accepted += 1
     except LlmError as e:
         issues.append(DataIssue(code=IssueCode.LLM_UNAVAILABLE, message=(
@@ -84,6 +86,7 @@ def _ask_alone(item: Item, problems: list[str], check: Check, llm: LlmClient, co
     """The LLM's last text and its problems (none = accepted). Raises LlmError if no attempt gave a text.
 
     problems: what was wrong with the line in the answer for several lines, if there was one.
+    Texts that are not accepted are added to item.rejected.
     """
     system = line_system_prompt(config.validation.banned_phrases)
     text, error = None, None
@@ -97,6 +100,7 @@ def _ask_alone(item: Item, problems: list[str], check: Check, llm: LlmClient, co
         text, problems = answer, check(item, answer)
         if not problems:
             break
+        item.rejected.append(RejectedText(text=text, problems=problems))
     if text is None:
         raise error
     return text, problems

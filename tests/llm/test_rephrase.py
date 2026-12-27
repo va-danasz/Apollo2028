@@ -62,6 +62,24 @@ def test_required_phrase_of_the_rule():
     assert "it must say 'started' or 'began'" in llm.calls[1].user
 
 
+def test_every_rejected_text_is_kept_with_its_line():
+    llm = MockLlm("1. Alpha started.\n2. On day 9, Beta started.\n3. What was Alpha doing?",
+                  LlmError("slow"), "Alpha began.", "On day 9, Alpha started.")
+    result = rephrase_report(make_report(), TEAMS, RULES, llm, make_config(send_by="report"))
+    alpha, beta = result.report.sections[0].statements
+    assert [(r.text, r.problems) for r in alpha.rejected] == [("Alpha started.", ["the number 9 is missing"]),
+                                                              ("Alpha began.", ["the number 9 is missing"])]
+    assert (alpha.text, alpha.template_text) == ("On day 9, Alpha started.", "Alpha started on day 9.")
+    assert beta.rejected == []
+
+
+def test_line_that_keeps_its_template_has_every_attempt():
+    llm = MockLlm("a", "b", "c", "On day 9, Beta started.", "What was Alpha doing?")
+    alpha = rephrase_report(make_report(), TEAMS, RULES, llm, CONFIG).report.sections[0].statements[0]
+    assert [r.text for r in alpha.rejected] == ["a", "b", "c"]
+    assert (alpha.text, alpha.template_text) == ("Alpha started on day 9.", None)
+
+
 def test_rejected_text_keeps_the_template_sentence():
     llm = MockLlm("Alpha started.", "Alpha was the best on day 9.", "Beta started on day 9.",
                   "On day 9, Beta started.", "What was Alpha doing?")

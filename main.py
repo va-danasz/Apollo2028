@@ -27,7 +27,8 @@ if RUNNING_PYTHON != REQUIRED_PYTHON:
         f"Run it with the project's virtual environment: .venv/bin/python main.py{_RESET}"
     )
 
-from apollo_debrief.features.compute import compute_features  # noqa: E402 (must come after the version check)
+from apollo_debrief import __version__  # noqa: E402 (must come after the version check)
+from apollo_debrief.features.compute import compute_features  # noqa: E402
 from apollo_debrief.issues import DataIssue, IssueCode  # noqa: E402
 from apollo_debrief.llm.client import OpenAiCompatibleClient  # noqa: E402
 from apollo_debrief.llm.prompt import PROMPT_VERSION  # noqa: E402
@@ -58,6 +59,7 @@ from apollo_debrief.settings import (  # noqa: E402
     load_rules,
     load_schema_map,
 )
+from apollo_debrief.store.record import line_records  # noqa: E402
 from apollo_debrief.store.save import save_report  # noqa: E402
 from apollo_debrief.validation.validate import validate_report  # noqa: E402
 
@@ -188,10 +190,11 @@ def main():
     markdown = to_markdown(report, config.report)
     output_dir = args.output if args.output else ROOT / config.output_dir
     try:
-        metadata = ReportMetadata(created_at=datetime.now().astimezone().replace(microsecond=0),
+        metadata = ReportMetadata(program_version=__version__,
+                                  created_at=datetime.now().astimezone().replace(microsecond=0),
                                   export_file=export_path.name, export_hash=files_hash(export_path),
                                   config_hash=config_hash(), **llm_metadata)
-        report_path = save_report(markdown, metadata, output_dir)
+        report_path = save_report(markdown, metadata, line_records(report), output_dir)
     except OSError as e:
         fail(IssueCode.REPORT_NOT_SAVED, f"The report could not be saved in {output_dir}: {e}")
     print(f"Wording: {wording}")

@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, computed_field, model_validator
 
@@ -180,9 +181,21 @@ class SessionFacts(BaseModel):
 
 # --- Report step -------------------------------------------------------------
 
-class Statement(BaseModel):
-    """One fact in words. The fact is kept, so the text can be checked against its evidence."""
+class RejectedText(BaseModel):
+    """A text of the LLM that was not used."""
+    text: str
+    problems: list[str]
+
+
+class ReportText(BaseModel):
+    """What statements and questions share: the text, and how the LLM step changed it."""
     text: str  # plain text, not Markdown
+    template_text: str | None = None  # the template sentence that the LLM's text replaced; None = not replaced
+    rejected: list[RejectedText] = []  # the LLM's texts for this line that were not accepted, in order
+
+
+class Statement(ReportText):
+    """One fact in words. The fact is kept, so the text can be checked against its evidence."""
     fact: Fact
 
 
@@ -191,9 +204,8 @@ class ReportSection(BaseModel):
     statements: list[Statement]  # most important first; empty if there is nothing to say
 
 
-class Question(BaseModel):
+class Question(ReportText):
     """One question for the group."""
-    text: str  # plain text, not Markdown
     fact: Fact | None = None  # the fact it is about; None = a general question
 
 
@@ -217,6 +229,7 @@ class RephrasedReport(BaseModel):
 
 class ReportMetadata(BaseModel):
     """How a saved report was made. If two reports differ, the hashes tell whether the data or the settings changed."""
+    program_version: str
     created_at: datetime  # local time, with its UTC offset
     export_file: str  # file name only
     export_hash: str
@@ -224,3 +237,24 @@ class ReportMetadata(BaseModel):
     model: str = "template"  # the LLM that phrased the report; "template" = none
     prompt_version: str | None = None
     seed: int | None = None  # of the first attempt at each text
+
+
+class MemberRecord(BaseModel):
+    """One team of a group, with its own numbers."""
+    teams: tuple[str, ...]
+    evidence: dict[str, int]
+    labels: dict[str, str]
+
+
+class LineRecord(BaseModel):
+    """Where one line of a saved report comes from."""
+    section: str  # a Section, or "questions"
+    rule: str | None  # in rules.yaml; None = a general question from config.yaml
+    teams: tuple[str, ...]  # empty for a fact about all teams together and for a general question
+    evidence: dict[str, int]  # every number the line may contain
+    labels: dict[str, str]  # Fact.params
+    members: list[MemberRecord]  # only for a group of teams
+    template: str  # the template sentence (or the general question)
+    text: str  # what is in the report
+    written_by: Literal["template", "llm", "config"]  # config: a general question
+    rejected: list[RejectedText]

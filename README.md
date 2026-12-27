@@ -61,7 +61,7 @@ schema map, catalog and config, so editing `config/` does not change their resul
 | `tests/report/`   | picking the facts and the questions, filling the templates, the Markdown report                  |
 | `tests/validation/` | checking the text: sections, team names, numbers, banned phrases, rephrased sentences          |
 | `tests/llm/`      | the LLM client against a small test server; phrasing the report with a mock LLM: retries, fallback |
-| `tests/store/`    | saving the report and its metadata, never overwriting                                            |
+| `tests/store/`    | saving the report, its metadata and the evidence of each line, never overwriting                 |
 | `tests/render/`   | the printed text (issue lists, session, teams, category table, features, facts), joining lists in a sentence |
 | `tests/cli/`      | `main.py` run as a separate program: flags, exit codes, broken config, wrong Python version, the LLM step with a fake server |
 
@@ -132,9 +132,15 @@ fact is about and no other team, every number is in the evidence of that fact, a
 fixed. The check cannot see everything (e.g. two numbers swapped), so read the report before using it.
 
 The report is saved in `output/` (`output_dir` in `config/config.yaml`, or `--output`), as
-`<export name>_<date>_<time>.md`. Next to it, a `.json` file with the same name says how it was made: time,
+`<export name>_<date>_<time>.md`. Next to it, a `.json` file with the same name says how it was made: program version, time,
 export file, fingerprints (hashes) of the export and of the config files, the model (`template`: no LLM
-sentence was used), the prompt version and the seed. Earlier reports are never overwritten. `output/` is not in git, because reports contain real team names.
+sentence was used), the prompt version and the seed. Earlier reports are never overwritten. `output/` is not in git, because reports contain real team names
+(the `.json` too).
+
+The `.json` also lists where each line of the report comes from (`lines`, in report order): its section, rule, teams,
+the numbers behind it (`evidence`; for a group also those of each team, in `members`), the template sentence, the final
+text and who wrote it (`written_by`: `llm`, `template`, or `config` for a general question). `rejected` has the LLM's
+texts that were not accepted for that line, and why.
 
 With `--actions` (`-a`), each team gets a header (number of actions, first and last action day, last day
 reached, end reason), followed by its actions sorted by purchase day, each with its category and readable name:

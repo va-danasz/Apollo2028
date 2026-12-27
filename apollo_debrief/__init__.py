@@ -8,9 +8,14 @@ The pipeline steps, in the order main.py runs them (each step uses only the resu
     4. report/    SessionFacts      -> Report           (what is said, in sentences) -> Markdown
     5. llm/       Report            -> RephrasedReport  (the same, phrased by the local LLM; only if one is set)
     6. validation/  Report          -> issues           (does the text match the facts? also used by llm/)
-    7. store/     Markdown          -> output/          (the saved report and its metadata)
+    7. store/     Report, Markdown  -> output/          (the saved report, how it was made and the evidence of each line)
 
 Shared by the steps: models.py (the data passed between them), issues.py (data problems),
 config_models.py and settings.py (the files in config/), phases.py (the days of each phase),
 rounding.py and english_text.py (small helpers), render.py (the text printed on the terminal).
 """
+
+# Saved with every report. MAJOR.MINOR.PATCH: raise MINOR when the reports or their .json change (e.g. a new
+# kind of fact), PATCH for a fix or a change that cannot be seen in them. Changes in config/ need no new version
+# (config_hash shows them), and the prompts have their own (llm/prompt.py).
+__version__ = "0.1.0"
