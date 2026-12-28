@@ -6,25 +6,22 @@ from apollo_debrief.issues import IssueCode, Severity
 from apollo_debrief.llm.client import LlmError
 from apollo_debrief.llm.prompt import line_system_prompt, lines_system_prompt, read_lines
 from apollo_debrief.llm.rephrase import rephrase_report
-from apollo_debrief.models import Fact, Question, Report, ReportSection, Section, Statement
-from builders import codes, make_config, make_rules, rule
+from apollo_debrief.models import Question, Report, ReportSection, Section, Statement
+from builders import codes, fact, make_config, make_rules, rule
 from mock_llm import MockLlm
 
 CONFIG = make_config()  # 3 attempts, seed 1
 TEAMS = ["Alpha", "Beta"]
 RULES = make_rules(r=rule("no_decisions"))
-
-
-def fact(team: str) -> Fact:
-    return Fact(rule_id="r", section=Section.OPENING, teams=(team,), importance=3, magnitude=1, evidence={"day": 9})
+DAY = {"day": 9}
 
 
 def make_report() -> Report:
     """Three texts for the LLM: two statements and one question about a fact. The general question is not sent."""
-    opening = [Statement(text=f"{t} started on day 9.", fact=fact(t)) for t in TEAMS]
+    opening = [Statement(text=f"{t} started on day 9.", fact=fact(t, evidence=DAY)) for t in TEAMS]
     return Report(
         sections=[ReportSection(section=s, statements=opening if s == Section.OPENING else []) for s in Section],
-        questions=[Question(text="What did Alpha do?", fact=fact("Alpha")), Question(text="General?")])
+        questions=[Question(text="What did Alpha do?", fact=fact("Alpha", evidence=DAY)), Question(text="General?")])
 
 
 def texts(report: Report) -> list[str]:

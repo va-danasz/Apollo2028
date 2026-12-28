@@ -8,6 +8,7 @@ from apollo_debrief.models import (
 )
 from apollo_debrief.store.record import line_records
 from apollo_debrief.store.save import save_report
+from builders import fact
 
 CREATED = datetime(2026, 12, 22, 14, 30, 5, tzinfo=timezone(timedelta(hours=1)))
 
@@ -49,9 +50,9 @@ def test_dots_in_the_export_name_are_kept(tmp_path):
 
 # --- where each line comes from ---------------------------------------------------------------------
 
-def fact(*teams, members=(), **evidence) -> Fact:
-    return Fact(rule_id="quiet", section=Section.MIDDLE, teams=teams, importance=3, magnitude=1, evidence=evidence,
-                params={"category": "Training"}, members=members)
+def training_fact(*teams, members=(), **evidence) -> Fact:
+    return fact(*teams, rule_id="quiet", section=Section.MIDDLE, evidence=evidence, params={"category": "Training"},
+                members=members)
 
 
 def report(*statements, questions=()) -> Report:
@@ -62,9 +63,9 @@ def report(*statements, questions=()) -> Report:
 def test_records_in_report_order_and_who_wrote_them():
     refused = RejectedText(text="Zoë.", problems=["the number 9 is missing"])
     records = line_records(report(
-        Statement(text="On day 9, Zoë.", template_text="Zoë: 9.", rejected=[refused], fact=fact("Zoë", day=9)),
-        Statement(text="B: 5.", rejected=[refused], fact=fact("B", day=5)),
-        questions=[Question(text="B?", fact=fact("B", day=5)), Question(text="General?")]))
+        Statement(text="On day 9, Zoë.", template_text="Zoë: 9.", rejected=[refused], fact=training_fact("Zoë", day=9)),
+        Statement(text="B: 5.", rejected=[refused], fact=training_fact("B", day=5)),
+        questions=[Question(text="B?", fact=training_fact("B", day=5)), Question(text="General?")]))
     assert [(r.section, r.rule, r.teams, r.template, r.text, r.written_by) for r in records] == [
         ("middle", "quiet", ("Zoë",), "Zoë: 9.", "On day 9, Zoë.", "llm"),
         ("middle", "quiet", ("B",), "B: 5.", "B: 5.", "template"),  # the LLM tried, but the template was kept
@@ -77,7 +78,8 @@ def test_records_in_report_order_and_who_wrote_them():
 
 
 def test_a_group_keeps_the_numbers_of_each_team(tmp_path):
-    group = fact("Zoë", "B", members=(fact("Zoë", length=54), fact("B", length=48)), common_days=30)
+    members = training_fact("Zoë", length=54), training_fact("B", length=48)
+    group = training_fact("Zoë", "B", members=members, common_days=30)
     path = save_report("x", metadata(), line_records(report(Statement(text="T", fact=group))), tmp_path)
     text = path.with_suffix(".json").read_text(encoding="utf-8")
     assert "Zoë" in text  # readable, not \\u00eb

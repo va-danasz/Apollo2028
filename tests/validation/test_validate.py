@@ -7,20 +7,20 @@ from apollo_debrief.config_models import ValidationConfig
 from apollo_debrief.issues import IssueCode, Severity
 from apollo_debrief.models import Fact, Question, Report, ReportSection, Section, Statement
 from apollo_debrief.validation.validate import check_rephrased, check_text, validate_report
-from builders import codes, make_config
+from builders import codes, fact, make_config
 
 NAME, NUMBER, BANNED = IssueCode.REPORT_TEAM_NAME, IssueCode.REPORT_NUMBER, IssueCode.REPORT_BANNED_PHRASE
 TEAMS = ["Ash", "Ashford Hospital", "Team 7", "Best Care", "*Stars*"]
 BANNED_PHRASES = ["because", "due to", "best"]
 
 
-def fact(*teams, evidence=None, params=None) -> Fact:
-    return Fact(rule_id="r", section=Section.OPENING, teams=teams or ("Ash",), importance=3, magnitude=1,
-                evidence=evidence if evidence is not None else {"day": 28, "count": 9}, params=params or {})
+def ash_fact(*teams, **fields) -> Fact:
+    """By default about Ash, with the numbers 28 and 9."""
+    return fact(*(teams or ("Ash",)), **{"evidence": {"day": 28, "count": 9}, **fields})
 
 
 def problems(text, f=None, teams=TEAMS) -> list[IssueCode]:
-    return [code for code, _ in check_text(text, f or fact(), teams, BANNED_PHRASES)]
+    return [code for code, _ in check_text(text, f or ash_fact(), teams, BANNED_PHRASES)]
 
 
 # --- team names ----------------------------------------------------------------------------
@@ -46,13 +46,13 @@ def test_fact_about_all_teams_names_no_team():
 
 
 def test_every_team_of_the_fact_must_be_named():
-    pair = fact("Ash", "*Stars*")
+    pair = ash_fact("Ash", "*Stars*")
     assert problems("Ash and *Stars* made 9 decisions.", pair) == []
     assert problems("Ash made 9 decisions.", pair) == [NAME]
 
 
 def test_a_label_that_is_also_a_team_name_is_not_another_team():
-    f = fact(params={"category": "Training"})
+    f = ash_fact(params={"category": "Training"})
     assert problems("Ash used 9 decisions on Training.", f, teams=["Ash", "Training"]) == []
 
 
@@ -71,8 +71,8 @@ def test_numbers(text, expected):
 
 
 def test_digits_in_names_and_labels_are_not_numbers():
-    assert problems("Team 7 made 9 decisions.", fact("Team 7")) == []
-    f = fact(params={"non_decision_labels": "4-AIM Trends"})
+    assert problems("Team 7 made 9 decisions.", ash_fact("Team 7")) == []
+    f = ash_fact(params={"non_decision_labels": "4-AIM Trends"})
     assert problems("Ash unlocked 4-AIM Trends.", f) == []
     assert problems("Ash unlocked 4 things.", f) == [NUMBER]
 
@@ -89,8 +89,8 @@ def test_banned_phrases(text, expected):
 
 
 def test_banned_word_in_a_team_name():
-    assert problems("Best Care made 9 decisions.", fact("Best Care")) == []
-    assert problems("Best Care made the best 9 decisions.", fact("Best Care")) == [BANNED]
+    assert problems("Best Care made 9 decisions.", ash_fact("Best Care")) == []
+    assert problems("Best Care made the best 9 decisions.", ash_fact("Best Care")) == [BANNED]
 
 
 def test_nothing_banned_and_no_teams():
@@ -114,18 +114,18 @@ def test_blank_banned_phrase_is_refused():
     ("Ash made 9 of 12 decisions on Training by day 28.", ["the number 12 is not in the evidence"]),
 ])
 def test_rephrased_text(text, expected):
-    f = fact(params={"category": "Training", "unused": "Staffing"})
+    f = ash_fact(params={"category": "Training", "unused": "Staffing"})
     found = check_rephrased("Ash made 9 decisions on Training by day 28.", text, f, TEAMS, BANNED_PHRASES, [])
     assert [problem for _, problem in found] == expected
 
 
 def test_rephrased_question_stays_a_question():
-    found = check_rephrased("What did Ash do?", "Tell us what Ash did.", fact(), TEAMS, BANNED_PHRASES, [])
+    found = check_rephrased("What did Ash do?", "Tell us what Ash did.", ash_fact(), TEAMS, BANNED_PHRASES, [])
     assert found == [(IssueCode.REPORT_STRUCTURE, "it should be a question")]
 
 
 def test_digits_of_a_name_do_not_count_as_a_kept_number():
-    f = fact("Team 7", evidence={"count": 7})
+    f = ash_fact("Team 7", evidence={"count": 7})
     found = check_rephrased("Team 7 made 7 decisions.", "Team 7 made decisions.", f, TEAMS, BANNED_PHRASES, [])
     assert found == [(NUMBER, "the number 7 is missing")]
 
@@ -143,12 +143,12 @@ REQUIRED = [["at least", "or more"], ["typical"]]
     ("The typical share of Ash: at least 9.", "Ash: 9.", ["it must say 'at least' or 'or more'", "it must say 'typical'"]),
 ])
 def test_required_phrases(original, text, expected):
-    found = check_rephrased(original, text, fact(), TEAMS, BANNED_PHRASES, REQUIRED)
+    found = check_rephrased(original, text, ash_fact(), TEAMS, BANNED_PHRASES, REQUIRED)
     assert [problem for _, problem in found] == expected
 
 
 def test_a_name_or_label_does_not_count_as_a_required_phrase():
-    f = fact("Best Care", params={"category": "Typical care"})
+    f = ash_fact("Best Care", params={"category": "Typical care"})
     found = check_rephrased("Best Care: the typical share of Typical care was 9.", "Best Care: Typical care, 9.", f,
                             TEAMS, BANNED_PHRASES, REQUIRED)
     assert [problem for _, problem in found] == ["it must say 'typical'"]
@@ -172,7 +172,7 @@ def test_empty_text(text):
 
 def report(sections=tuple(Section), questions=3, text="Ash made 9 decisions.") -> Report:
     return Report(
-        sections=[ReportSection(section=s, statements=[Statement(text=text, fact=fact())]) for s in sections],
+        sections=[ReportSection(section=s, statements=[Statement(text=text, fact=ash_fact())]) for s in sections],
         questions=[Question(text="How?")] * questions)
 
 
@@ -191,7 +191,7 @@ def test_structure(bad):
 def test_message_says_where_and_what():
     bad = report(sections=list(Section))
     bad.sections[1].statements[0].text = "Ash made 12 decisions."
-    bad.questions[0] = Question(text="Why was 9 the best?", fact=fact())
+    bad.questions[0] = Question(text="Why was 9 the best?", fact=ash_fact())
     issues = validate_report(bad, TEAMS, make_config())
     assert [i.message for i in issues] == [
         'Middle game: the number 12 is not in the evidence in "Ash made 12 decisions."',

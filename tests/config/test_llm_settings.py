@@ -65,3 +65,12 @@ def test_not_utf8_env_file(env_file):
     env_file.write_bytes(b"LLM_MODEL=\xff\n")
     with pytest.raises(ConfigError, match="not UTF-8"):
         load_llm_settings()
+
+
+def test_env_file_cannot_be_opened(monkeypatch):
+    def refuse(*args, **kwargs):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(settings, "dotenv_values", refuse)
+    with pytest.raises(ConfigError, match=r"\.env cannot be opened \(Permission denied\)"):
+        load_llm_settings()
