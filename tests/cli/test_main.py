@@ -99,7 +99,7 @@ def test_default_output(export_file, output_dir):
     assert headings[1:] == ["## Opening", "## Middle game", "## Final stretch", "## Similar teams and outliers",
                             "## Questions for the debrief"]
     questions = lines[lines.index("## Questions for the debrief"):]
-    assert sum(line.startswith("- ") and line.endswith("?") for line in questions) == 3
+    assert sum(line.startswith("- ") and line.endswith("?") for line in questions) == 4
     assert headings[0].startswith("# ")
     # from the real rules.yaml: Alpha decided on days 5, 120 and 363
     assert any("Alpha" in line for line in lines[lines.index("## Middle game"):])

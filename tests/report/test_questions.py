@@ -3,6 +3,7 @@
 import pytest
 
 from apollo_debrief.report.questions import facts_to_ask_about, make_questions
+from apollo_debrief.models import Section
 from builders import fact, make_config, make_rules, rule
 
 RULES = make_rules(
@@ -36,6 +37,30 @@ def test_one_question_per_team():
 def test_importance_decides_which_rules_ask_but_not_the_order():
     facts = [fact("A", rule_id="x"), fact("B", rule_id="y"), fact("C", rule_id="z", importance=5)]
     assert asked(*facts) == [("x", "A"), ("z", "C")]
+
+
+def test_a_section_without_a_question_comes_before_a_more_important_fact():
+    facts = [fact("A", rule_id="x", importance=5), fact("B", rule_id="y", importance=4),
+             fact("C", rule_id="z", section=Section.FINAL, importance=1)]
+    assert asked(*facts) == [("x", "A"), ("z", "C")]
+    assert asked(*facts, limit=3) == [("x", "A"), ("y", "B"), ("z", "C")]
+
+
+def test_facts_about_several_teams_come_before_facts_about_one():
+    facts = [fact("A", rule_id="x"), fact("B", "C", rule_id="y")]
+    assert asked(*facts, limit=1) == [("y", "B", "C")]
+    assert asked(fact("A", rule_id="x", importance=4), facts[1], limit=1) == [("x", "A")]
+
+
+def test_the_comparing_section_comes_first_if_the_rest_is_equal():
+    single, pair = fact("A", rule_id="x"), fact("B", "C", rule_id="y")
+    assert asked(single, fact("B", rule_id="y", section=Section.COMPARE), limit=1) == [("y", "B")]
+    assert asked(pair, fact("A", rule_id="x", section=Section.COMPARE), limit=1) == [("y", "B", "C")]
+
+
+def test_the_strongest_fact_of_a_rule_can_be_in_another_section():
+    facts = [fact("A", rule_id="x", magnitude=1), fact("B", rule_id="x", section=Section.FINAL, magnitude=2)]
+    assert asked(*facts, limit=1) == [("x", "B")]
 
 
 def test_a_group_has_its_own_question():

@@ -108,7 +108,7 @@ them; the same period of a team is not mentioned twice either. It gives only the
 comparison section names teams that used a much larger share of their decisions on one category than the others, and
 may give the most used category of the whole session.
 
-At the end are three **questions for the debrief**. At most two are about a fact in the report (the `question` of
+At the end are four **questions for the debrief**. At most three are about a fact in the report (the `question` of
 its rule in `config/rules.yaml`; at most one per rule and per team), the rest are general questions from
 `config/config.yaml`.
 
