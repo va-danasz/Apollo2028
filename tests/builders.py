@@ -203,6 +203,7 @@ def rule(kind="quiet_period", **settings) -> dict:
                                  "template": "{team}: {length}"},
         "busy_period": {"section": "by_days", "window_days": 30, "min_decisions": 3,
                         "template": "{team}: {decisions_in_period}"},
+        "steady_pace": {"section": "compare", "max_quiet_days": 30, "template": "{team}: {longest_quiet_days}"},
         "repeated_action": {"section": "by_days", "min_count": {"opening": 3, "middle": 4, "final": 3},
                             "template": "{team} {action_done}: {times}"},
         "phase_focus": {"section": "by_days", "min_share": {"opening": 60, "middle": 60, "final": 60},

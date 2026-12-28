@@ -8,7 +8,7 @@ from apollo_debrief.config_models import ActionCatalog
 from apollo_debrief.models import Gap, GapKind, SessionFeatures
 from apollo_debrief.rounding import round_half_up
 from apollo_debrief.rules.base import Finding, RuleBase
-from apollo_debrief.rules.groups import BusyGroup, FirstDecisionGroup, QuietGroup, SameGroup
+from apollo_debrief.rules.groups import BusyGroup, FirstDecisionGroup, QuietGroup, SameGroup, SteadyGroup
 
 
 class FirstDecisionRule(RuleBase):
@@ -131,4 +131,27 @@ class BusyPeriodRule(RuleBase):
                               "decisions_in_period": len(days), "decisions": t.decisions},
                     magnitude=len(days),
                     days=(days[0], days[-1])))
+        return findings
+
+
+class SteadyPaceRule(RuleBase):
+    """The team decided throughout the game: none of its quiet periods was longer than `max_quiet_days`.
+
+    The days before the first and after the last decision count too. Only teams that played the whole game.
+    """
+    kind: Literal["steady_pace"]
+    max_quiet_days: int = Field(ge=1)
+    group: SteadyGroup | None = None
+
+    EVIDENCE_KEYS = frozenset({"longest_quiet_days"})
+    HAS_DAYS = False  # about the whole game
+    NEEDS_GAME_LENGTH = True  # to know which teams played the whole game
+
+    def evaluate(self, features: SessionFeatures, catalog: ActionCatalog) -> list[Finding]:
+        findings = []
+        for t in features.teams:
+            longest = max((g.length for g in t.gaps), default=0)
+            if t.decisions and t.played_to_the_end and longest <= self.max_quiet_days:
+                findings.append(Finding(teams=(t.team,), evidence={"longest_quiet_days": longest},
+                                        magnitude=-longest))  # the shorter, the steadier
         return findings

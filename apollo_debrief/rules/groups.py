@@ -156,6 +156,18 @@ class SameGroup(GroupBase):
         return [Finding(teams=_teams(findings), evidence={}, magnitude=0, members=tuple(findings))]
 
 
+class SteadyGroup(GroupBase):
+    """Every team that decided throughout the game. The number is the longest quiet period of any of them."""
+    EVIDENCE_KEYS = frozenset({"longest_quiet_days"})
+
+    def find(self, findings: list[Finding], features: SessionFeatures, catalog: ActionCatalog) -> list[Finding]:
+        if len(findings) < self.min_teams:
+            return []
+        longest = max(f.evidence["longest_quiet_days"] for f in findings)
+        return [Finding(teams=_teams(findings), evidence={"longest_quiet_days": longest}, magnitude=-longest,
+                        members=tuple(findings))]
+
+
 class CategoryGroup(GroupBase):
     """Teams that stood out in the same category.
 

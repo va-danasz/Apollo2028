@@ -50,6 +50,10 @@
 #                   At most one per team; its days run from the first to the last decision in the window.
 #                   settings: window_days, min_decisions
 #                   evidence: first_busy_day, last_busy_day, decisions_in_period, decisions (in the whole game)
+#   steady_pace     the team decided throughout the game: none of its quiet periods (also before its first and after
+#                   its last decision) was longer than max_quiet_days. Only teams that played the whole game.
+#                   settings: max_quiet_days
+#                   evidence: longest_quiet_days
 #   repeated_action the team chose the same action several times within one phase, on at least two different days.
 #                   One fact for each such action and phase.
 #                   settings: min_count: the least number of times, for each phase (each at least 2)
@@ -97,6 +101,8 @@
 #                   settings: min_overlap, min_common_days, as above
 #                   evidence: first_busy_day, last_busy_day (of all their busy periods together),
 #                             min_decisions_each (each team made at least this many decisions between them)
+#   steady_pace     every team that decided throughout the game. No settings.
+#                   evidence: longest_quiet_days (no team had a longer quiet period)
 #   repeated_action teams that repeated the same action in the same phase. No settings.
 #                   evidence: min_times_each (each team chose it at least this many times), first_day, last_day
 #                             (from the first to the last time any of them chose it)
@@ -212,6 +218,21 @@ rules:
       min_common_days: 10
       template: "{teams} each made at least {min_decisions_each} decisions between day {first_busy_day} and day {last_busy_day}."
       question: "What was happening for {teams} between day {first_busy_day} and day {last_busy_day}?"
+
+  steady_pace:
+    kind: steady_pace
+    section: compare      # about the whole game
+    importance: 4
+    max_quiet_days: 30
+    template: "{team} made decisions throughout the game and never went more than {longest_quiet_days} days without one."
+    question: "How did {team} decide when to act during the game?"
+    required_phrases:
+      - [throughout, all through, during the whole game, during the entire game, across the whole game, across the entire game]
+      - [never, at no point, no more than, not more than, at most]
+      - [each, both, every one, all, apiece]   # in the group's sentence
+    group:
+      template: "{teams} each made decisions throughout the game and never went more than {longest_quiet_days} days without one."
+      question: "How did {teams} decide when to act during the game?"
 
   repeated_action:
     kind: repeated_action

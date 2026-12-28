@@ -22,12 +22,13 @@ from apollo_debrief.rules.timing import (
     LongestQuietPeriodRule,
     NoDecisionsRule,
     QuietPeriodRule,
+    SteadyPaceRule,
 )
 from apollo_debrief.rules.whole_session import AllStartedRule, TopCategoryRule
 
 RuleSpec = Annotated[FirstDecisionRule | NoDecisionsRule | QuietPeriodRule | BusyPeriodRule | CategoryOutlierRule
                      | LongestQuietPeriodRule | RepeatedActionRule | PhaseFocusRule
-                     | AllStartedRule | TopCategoryRule,
+                     | SteadyPaceRule | AllStartedRule | TopCategoryRule,
                      Field(discriminator="kind")]
 RuleId = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*$")]
 

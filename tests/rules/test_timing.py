@@ -1,5 +1,5 @@
-"""The rule kinds about when teams acted: first_decision, no_decisions, quiet_period, longest_quiet_period and
-busy_period."""
+"""The rule kinds about when teams acted: first_decision, no_decisions, quiet_period, longest_quiet_period,
+busy_period and steady_pace."""
 
 import pytest
 from pydantic import ValidationError
@@ -179,12 +179,58 @@ def test_busy_period_ignores_non_decisions():
     assert facts(t, r=rule("busy_period")).facts == []
 
 
+# --- steady_pace -------------------------------------------------------------------------------
+
+def every(name, step, first=1, **extra):
+    """A team with a decision every `step` days from day `first` to the end of the game."""
+    return team(name, *(action(d) for d in range(first, 365, step)), **extra)
+
+
+def steady(*teams, **settings) -> list[tuple]:
+    return [(f.teams, f.evidence["longest_quiet_days"])
+            for f in facts(*teams, r=rule("steady_pace", **settings)).facts]
+
+
+def test_steady_pace():
+    f, = facts(every("A", 28), r=rule("steady_pace")).facts  # days 1, 29 ... 337: 27 quiet days each time
+    assert (f.teams, f.section, f.evidence, f.days) == (("A",), Section.COMPARE, {"longest_quiet_days": 27}, None)
+
+
+def test_max_quiet_days_is_included():
+    assert steady(every("A", 28), max_quiet_days=27) == [(("A",), 27)]
+    assert steady(every("A", 28), max_quiet_days=26) == []
+
+
+def test_days_before_the_first_and_after_the_last_decision_count():
+    assert steady(every("Late", 10, first=32)) == []  # 31 quiet days
+    assert steady(team("Quiet end", *(action(d) for d in range(1, 334, 10)))) == []  # last decision on day 331
+
+
+@pytest.mark.parametrize("other", [
+    team("Idle"),
+    team("Dashboard", *(action(d, "unlock_hr_charts") for d in range(1, 365, 10))),
+    team("Stopped", *(action(d) for d in range(1, 300, 10)), current_day=300),
+])
+def test_teams_that_cannot_be_steady(other):
+    assert steady(other) == []
+
+
+def test_the_steadiest_team_comes_first_and_the_group_has_the_longest_quiet_period():
+    teams = every("A", 28), every("B", 10), every("C", 60)
+    assert steady(*teams) == [(("B",), 9), (("A",), 27)]
+    group = {"template": "{teams}: {longest_quiet_days}"}
+    assert steady(*teams, group=group)[0] == (("A", "B"), 27)
+    assert len(steady(*teams, group={**group, "min_teams": 3})) == 2
+
+
 # --- settings ----------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("kind, bad", [
     ("busy_period", {"window_days": 0}),
     ("busy_period", {"min_decisions": 1}),
     ("busy_period", {"template": "{category}"}),
+    ("steady_pace", {"max_quiet_days": 0}),
+    ("steady_pace", {"section": "by_days"}),
     ("longest_quiet_period", {"min_length_days": 0}),
     ("longest_quiet_period", {"min_lead_days": 0}),
 ])
