@@ -125,6 +125,19 @@ class TeamFeatures(BaseModel):
     # break quiet periods, but a fact may mention them (template_with_non_decisions in rules.yaml).
     non_decisions: list[Action]
 
+    @property
+    def played_to_the_end(self) -> bool:
+        """Whether the team played the whole game. False if the game length is unknown."""
+        return PhaseName.FINAL in self.complete_phases
+
+    @property
+    def gaps_while_playing(self) -> list[Gap]:
+        """The quiet periods, longest first, without the days after the last decision of a team that stopped early.
+
+        Such a team did not go quiet, it no longer played.
+        """
+        return [g for g in self.gaps if g.kind != GapKind.AFTER_LAST or self.played_to_the_end]
+
 
 class SessionFeatures(BaseModel):
     """Output of the Features step."""

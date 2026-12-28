@@ -211,3 +211,18 @@ def test_compute_features_is_deterministic():
     first = compute_features(s, make_catalog(), make_config()).model_dump()
     second = compute_features(s, make_catalog(), make_config()).model_dump()
     assert first == second
+
+
+# --- playing to the end ----------------------------------------------------------------------------------
+
+def test_days_after_the_last_decision_count_only_for_a_team_that_played_to_the_end():
+    finished = features(team("A", action(10), action(100)))
+    stopped = features(team("A", action(10), action(100), current_day=300))
+    assert finished.played_to_the_end and not stopped.played_to_the_end
+    assert [g.first_quiet_day for g in finished.gaps_while_playing] == [101, 11, 1]  # longest first
+    assert [g.first_quiet_day for g in stopped.gaps_while_playing] == [11, 1]
+    assert len(stopped.gaps) == 3  # still shown by --features
+
+
+def test_played_to_the_end_is_false_if_the_game_length_is_unknown():
+    assert not features(team("A", action(10), current_day=None), length=None).played_to_the_end

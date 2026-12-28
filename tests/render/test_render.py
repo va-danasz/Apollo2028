@@ -1,8 +1,10 @@
 """The text the program prints (render.py)."""
 
+import pytest
+
 from apollo_debrief.features.compute import compute_features
 from apollo_debrief.issues import DataIssue, IssueCode
-from apollo_debrief.models import Fact, PhaseName, Section, SessionFacts, SessionInfo
+from apollo_debrief.models import Fact, PhaseName, RephrasedReport, Report, Section, SessionFacts, SessionInfo
 from apollo_debrief.render import (
     RESET,
     render_categories,
@@ -12,6 +14,7 @@ from apollo_debrief.render import (
     render_issues,
     render_session,
     render_team,
+    render_wording,
 )
 from builders import action, make_catalog, make_config, session, team
 
@@ -235,3 +238,16 @@ def test_render_fact_about_all_teams():
 
 def test_render_no_facts():
     assert render_facts(SessionFacts(facts=[], issues=[])) == "Facts: 0"
+
+
+# --- who wrote the sentences ---------------------------------------------------------------------
+
+@pytest.mark.parametrize("accepted, expected", [
+    (None, "Wording: template sentences (no LLM is set in .env)"),
+    (9, "Wording: 9 of 9 sentences by the LLM (m)"),
+    (4, "Wording: 4 of 9 sentences by the LLM (m), the others are template sentences"),
+])
+def test_render_wording(accepted, expected):
+    rephrased = None if accepted is None else RephrasedReport(
+        report=Report(sections=[], questions=[]), issues=[], accepted=accepted, total=9)
+    assert render_wording(rephrased, "m") == expected

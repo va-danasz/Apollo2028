@@ -6,8 +6,10 @@ when the files in config/ are edited (tests/config/ checks those files separatel
 """
 
 from apollo_debrief.config_models import ActionCatalog, Config, SchemaMap
+from apollo_debrief.features.compute import compute_features
 from apollo_debrief.issues import DataIssue, IssueCode
-from apollo_debrief.models import Action, LoadedSession, SessionInfo, Team
+from apollo_debrief.models import Action, Fact, LoadedSession, Section, SessionFacts, SessionInfo, Team
+from apollo_debrief.rules.evaluate import evaluate_rules
 from apollo_debrief.rules.kinds import RulesConfig
 
 OMIT = object()  # pass as a field value to leave the key out of the export entirely
@@ -75,7 +77,8 @@ def make_catalog() -> ActionCatalog:
 
 
 def make_config(opening_until=0.15, final_from=0.80, min_length_days=21, top_n=2,
-                max_facts_per_section=3, from_facts=2, send_by="line") -> Config:
+                max_facts_per_section=3, from_facts=2, send_by="line",
+                general=("G1?", "G2?", "G3?")) -> Config:
     return Config.model_validate({
         "fallback_export_path": "data/does_not_exist.json",
         "output_dir": "does_not_exist",
@@ -83,7 +86,7 @@ def make_config(opening_until=0.15, final_from=0.80, min_length_days=21, top_n=2
         "gaps": {"min_length_days": min_length_days, "top_n": top_n},
         "report": {"title": "Test report", "max_facts_per_section": max_facts_per_section,
                    "empty_section": "Nothing here.",
-                   "questions": {"total": 3, "from_facts": from_facts, "general": ["G1?", "G2?", "G3?"]}},
+                   "questions": {"total": 3, "from_facts": from_facts, "general": list(general)}},
         "validation": {"banned_phrases": ["because", "due to", "best"]},
         "llm": {"send_by": send_by, "temperature": 0, "seed": 1, "attempts": 3, "max_tokens": 100, "timeout_seconds": 5},
     })
@@ -160,6 +163,22 @@ def team(name="Alpha", *actions: Action, current_day=GAME_DAYS, simulation_days=
                 current_day=current_day, simulation_days=simulation_days, **extra)
 
 
+def mix(name, staffing, wellbeing, **extra) -> Team:
+    """A team with this many decisions in each category."""
+    return team(name, *(action(d + 1) for d in range(staffing)),
+                *(action(d + 1, "peer_support") for d in range(wellbeing)), **extra)
+
+
+def quiet_between(name, first, last) -> Team:
+    """A team whose only quiet period between decisions runs from day first to day last."""
+    return team(name, action(first - 1), action(last + 1))
+
+
+def quiet_for(name, length, **extra) -> Team:
+    """A team whose longest quiet period has this many days, from day 11 (then a decision every 10 days)."""
+    return team(name, action(1), action(10), *(action(d) for d in range(11 + length, GAME_DAYS + 1, 10)), **extra)
+
+
 def session(*teams: Team, simulation_days=GAME_DAYS, info: SessionInfo | None = None,
             issues: list[DataIssue] | None = None) -> LoadedSession:
     return LoadedSession(info=info or SessionInfo(), simulation_days=simulation_days, teams=list(teams),
@@ -193,3 +212,19 @@ def rule(kind="quiet_period", **settings) -> dict:
 
 def make_rules(**rules: dict) -> RulesConfig:
     return RulesConfig.model_validate({"rules": rules})
+
+
+def facts(*teams: Team, simulation_days=GAME_DAYS, **rules: dict) -> SessionFacts:
+    """What the Rules step finds in a session of these teams."""
+    features = compute_features(session(*teams, simulation_days=simulation_days), make_catalog(), make_config())
+    return evaluate_rules(features, make_rules(**rules), make_catalog())
+
+
+# --- facts (input of the Report step and the later ones) ----------------------------
+
+def fact(*teams: str, **fields) -> Fact:
+    """A fact about these teams (default: Alpha, or no team with all_teams=True). Any field of Fact can be given."""
+    if not teams and not fields.get("all_teams"):
+        teams = ("Alpha",)
+    defaults = {"rule_id": "r", "section": Section.OPENING, "importance": 3, "magnitude": 1, "evidence": {}}
+    return Fact(teams=teams, **{**defaults, **fields})

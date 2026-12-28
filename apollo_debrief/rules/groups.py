@@ -117,7 +117,7 @@ class FirstDecisionGroup(GroupBase):
     template_same_day: str = Field(min_length=1)  # used instead of template if they all started on the same day
 
     EVIDENCE_KEYS = frozenset({"earliest_first_day", "latest_first_day"})
-    TEMPLATES: ClassVar[tuple[str, ...]] = ("template", "template_same_day", "question")
+    TEXTS = ("template", "template_same_day", "question")
 
     def template_for(self, evidence: dict[str, int]) -> str:
         same = evidence["earliest_first_day"] == evidence["latest_first_day"]
@@ -168,13 +168,12 @@ class CategoryGroup(GroupBase):
     def find(self, findings: list[Finding], features: SessionFeatures, catalog: ActionCatalog) -> list[Finding]:
         by_category: dict[str, list[Finding]] = {}
         for finding in findings:
-            by_category.setdefault(finding.params["category"], []).append(finding)
-        ids = {catalog.category_label(c): c for c in catalog.categories}
+            by_category.setdefault(finding.category, []).append(finding)
 
         groups = []
-        for label, members in by_category.items():
+        for category, members in by_category.items():
             teams = _teams(members)
-            shares = category_shares(features, ids[label])
+            shares = category_shares(features, category)
             others = [share for team, share in shares.items() if team not in teams]
             if len(members) < self.min_teams or len(others) < self.MIN_OTHERS:
                 continue
@@ -184,5 +183,5 @@ class CategoryGroup(GroupBase):
                 # rounded down: "at least 33%" must also be true for 33.4%, and "at least 34%" is not for 33.6%
                 evidence={"min_share": int(least), "others_share": round_half_up(median(others))},
                 magnitude=min(f.magnitude for f in members),
-                params={"category": label}, members=tuple(members)))
+                params={"category": catalog.category_label(category)}, category=category, members=tuple(members)))
         return groups

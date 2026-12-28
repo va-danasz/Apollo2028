@@ -12,4 +12,4 @@ def category_shares(features: SessionFeatures, category: str) -> dict[str, Fract
     rule's threshold is never lost to rounding.
     """
     return {t.team: Fraction(100 * t.category_counts[category], t.decisions) for t in features.teams
-            if t.decisions and len(t.complete_phases) == len(features.phases)}
+            if t.decisions and t.played_to_the_end}

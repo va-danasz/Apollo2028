@@ -1,11 +1,11 @@
-"""Rule kinds about when one team decided: late starts, quiet periods, busy periods."""
+"""Rule kinds about when the teams decided: late starts, quiet periods, busy periods."""
 
 from typing import Literal
 
 from pydantic import Field
 
 from apollo_debrief.config_models import ActionCatalog
-from apollo_debrief.models import GapKind, PhaseName, SessionFeatures
+from apollo_debrief.models import Gap, GapKind, SessionFeatures
 from apollo_debrief.rounding import round_half_up
 from apollo_debrief.rules.base import Finding, RuleBase
 from apollo_debrief.rules.groups import BusyGroup, FirstDecisionGroup, QuietGroup, SameGroup
@@ -43,35 +43,64 @@ class NoDecisionsRule(RuleBase):
         return [Finding(teams=(t.team,), evidence={}, magnitude=0) for t in features.teams if t.decisions == 0]
 
 
+QUIET_KEYS = frozenset({"first_quiet_day", "last_quiet_day", "length"})
+
+
+def _quiet_finding(team: str, gap: Gap) -> Finding:
+    """A quiet period of a team as a finding, with QUIET_KEYS as evidence."""
+    return Finding(
+        teams=(team,),
+        evidence={"first_quiet_day": gap.first_quiet_day, "last_quiet_day": gap.last_quiet_day, "length": gap.length},
+        magnitude=gap.length,
+        days=(gap.first_quiet_day, gap.last_quiet_day))
+
+
 class QuietPeriodRule(RuleBase):
     """A quiet period (days without decisions) of at least `min_length_days`, of the given gap kinds.
 
-    One finding per quiet period. A quiet period after the last decision is used only if the team
-    played the final stretch to its end; otherwise the team stopped playing rather than went quiet.
+    One finding per quiet period. The days after the last decision count only if the team played to the end
+    (TeamFeatures.gaps_while_playing).
     """
     kind: Literal["quiet_period"]
     min_length_days: int = Field(ge=1)
     gap_kinds: list[GapKind] = Field(default=[GapKind.BETWEEN], min_length=1)
     group: QuietGroup | None = None
 
-    EVIDENCE_KEYS = frozenset({"first_quiet_day", "last_quiet_day", "length"})
+    EVIDENCE_KEYS = QUIET_KEYS
     HAS_DAYS = True
 
     def evaluate(self, features: SessionFeatures, catalog: ActionCatalog) -> list[Finding]:
-        findings = []
-        for t in features.teams:
-            for g in t.gaps:
-                if g.kind not in self.gap_kinds or g.length < self.min_length_days:
-                    continue
-                if g.kind == GapKind.AFTER_LAST and PhaseName.FINAL not in t.complete_phases:
-                    continue
-                findings.append(Finding(
-                    teams=(t.team,),
-                    evidence={"first_quiet_day": g.first_quiet_day, "last_quiet_day": g.last_quiet_day,
-                              "length": g.length},
-                    magnitude=g.length,
-                    days=(g.first_quiet_day, g.last_quiet_day)))
-        return findings
+        return [_quiet_finding(t.team, g) for t in features.teams for g in t.gaps_while_playing
+                if g.kind in self.gap_kinds and g.length >= self.min_length_days]
+
+
+class LongestQuietPeriodRule(RuleBase):
+    """The longest quiet period of the session, if it stands out from the other teams.
+
+    It lasts at least `min_length_days`, and at least `min_lead_days` more than the longest quiet period of
+    any other team. Every kind of quiet period is compared, so that "the longest" is true: also before the
+    first decision, and after the last one if the team played to the end. At most one finding; none if a
+    team made no decisions at all, because that team was quiet for longer.
+    """
+    kind: Literal["longest_quiet_period"]
+    min_length_days: int = Field(ge=1)
+    min_lead_days: int = Field(ge=1)
+
+    EVIDENCE_KEYS = QUIET_KEYS
+    HAS_DAYS = True
+
+    def evaluate(self, features: SessionFeatures, catalog: ActionCatalog) -> list[Finding]:
+        if len(features.teams) < 2 or any(t.decisions == 0 for t in features.teams):
+            return []
+        longest = [(t.team, t.gaps_while_playing[0]) for t in features.teams if t.gaps_while_playing]
+        longest.sort(key=lambda item: -item[1].length)
+        if not longest:
+            return []
+        team, gap = longest[0]
+        second = longest[1][1].length if len(longest) > 1 else 0  # 0: no other team had a quiet day
+        if gap.length < self.min_length_days or gap.length - second < self.min_lead_days:
+            return []
+        return [_quiet_finding(team, gap)]
 
 
 class BusyPeriodRule(RuleBase):

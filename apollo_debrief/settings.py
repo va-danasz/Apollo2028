@@ -3,6 +3,7 @@
 import hashlib
 import os
 import re
+from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
@@ -20,6 +21,15 @@ CONFIG_FILES = ("config.yaml", "schema_map.yaml", "actions.yaml", "rules.yaml")
 
 class ConfigError(Exception):
     """A config file or the LLM settings are missing, unreadable or do not match their model."""
+
+
+@dataclass(frozen=True)
+class Configs:
+    """The content of every file in config/."""
+    config: Config
+    schema_map: SchemaMap
+    catalog: ActionCatalog
+    rules: RulesConfig
 
 
 class _Loader(yaml.SafeLoader):
@@ -97,6 +107,12 @@ def load_action_catalog() -> ActionCatalog:
 
 def load_rules() -> RulesConfig:
     return _validated(RulesConfig, "rules.yaml")
+
+
+def load_configs() -> Configs:
+    """Every file in config/. Raises ConfigError for the first one that cannot be used."""
+    return Configs(config=load_config(), schema_map=load_schema_map(), catalog=load_action_catalog(),
+                   rules=load_rules())
 
 
 def load_llm_settings() -> LlmSettings | None:
