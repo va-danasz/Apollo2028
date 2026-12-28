@@ -2,11 +2,7 @@
 
 import pytest
 
-from apollo_debrief.issues import SEVERITY, DataIssue, IssueCode, Severity, of_severity
-
-
-def test_every_code_has_a_severity():
-    assert set(SEVERITY) == set(IssueCode)
+from apollo_debrief.issues import DataIssue, IssueCode, Severity, of_severity
 
 
 @pytest.mark.parametrize("code, severity", [

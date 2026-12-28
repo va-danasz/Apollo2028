@@ -22,106 +22,65 @@ class Severity(StrEnum):
 
 
 class IssueCode(StrEnum):
-    """Every kind of issue. Values are stable: tests and reports rely on them."""
+    """Every kind of issue, with its fixed severity. Values are stable: tests and reports rely on them."""
+    severity: Severity
+
+    def __new__(cls, value: str, severity: Severity):
+        """Called for each line below: the member is the text (value), and also has a severity."""
+        member = str.__new__(cls, value)
+        member._value_ = value
+        member.severity = severity
+        return member
+
     # fatal: the program stops
-    CONFIG_INVALID = "config_invalid"
-    EXPORT_NOT_FOUND = "export_not_found"
-    EXPORT_UNREADABLE = "export_unreadable"
-    REPORT_NOT_SAVED = "report_not_saved"
+    CONFIG_INVALID = "config_invalid", Severity.ERROR
+    EXPORT_NOT_FOUND = "export_not_found", Severity.ERROR
+    EXPORT_UNREADABLE = "export_unreadable", Severity.ERROR
+    REPORT_NOT_SAVED = "report_not_saved", Severity.ERROR
     # load, session level
-    NO_TEAMS = "no_teams"
-    BAD_TEAMS_FIELD = "bad_teams_field"
-    BAD_TEAM_ENTRY = "bad_team_entry"
-    MISSING_TEAM_NAME = "missing_team_name"
-    PLAYER_COUNT_MISMATCH = "player_count_mismatch"
-    NO_SIMULATION_DAYS = "no_simulation_days"
-    SIMULATION_DAYS_DIFFER = "simulation_days_differ"
-    UNKNOWN_ACTION_TYPE = "unknown_action_type"
+    NO_TEAMS = "no_teams", Severity.ERROR
+    BAD_TEAMS_FIELD = "bad_teams_field", Severity.ERROR
+    BAD_TEAM_ENTRY = "bad_team_entry", Severity.ERROR  # team skipped
+    MISSING_TEAM_NAME = "missing_team_name", Severity.ERROR  # team skipped
+    PLAYER_COUNT_MISMATCH = "player_count_mismatch", Severity.WARNING
+    NO_SIMULATION_DAYS = "no_simulation_days", Severity.ERROR
+    SIMULATION_DAYS_DIFFER = "simulation_days_differ", Severity.ERROR  # every game should be one year
+    UNKNOWN_ACTION_TYPE = "unknown_action_type", Severity.WARNING
     # load, any level: an optional field has values, but none of them is valid
-    BAD_FIELD = "bad_field"
+    BAD_FIELD = "bad_field", Severity.WARNING
     # load, team level
-    MISSING_SIMULATION_DAYS = "missing_simulation_days"
-    MISSING_CURRENT_DAY = "missing_current_day"
-    CURRENT_DAY_OUT_OF_RANGE = "current_day_out_of_range"
-    COMPLETED_BEFORE_LAST_DAY = "completed_before_last_day"
-    TEAM_NOT_FINISHED = "team_not_finished"
-    NO_ACTIONS_FIELD = "no_actions_field"
-    BAD_ACTIONS_FIELD = "bad_actions_field"
-    BAD_ACTION_LIST = "bad_action_list"
-    BAD_ACTION_ENTRY = "bad_action_entry"
-    BAD_PURCHASE_DAY = "bad_purchase_day"
-    BAD_ACTIVATION_DAY = "bad_activation_day"
-    PENDING_AT_END = "pending_at_end"
-    ACTION_AFTER_LAST_DAY = "action_after_last_day"
-    DUPLICATE_PENDING_ID = "duplicate_pending_id"
+    MISSING_SIMULATION_DAYS = "missing_simulation_days", Severity.WARNING  # the session's value is used
+    MISSING_CURRENT_DAY = "missing_current_day", Severity.WARNING
+    CURRENT_DAY_OUT_OF_RANGE = "current_day_out_of_range", Severity.WARNING
+    COMPLETED_BEFORE_LAST_DAY = "completed_before_last_day", Severity.WARNING
+    TEAM_NOT_FINISHED = "team_not_finished", Severity.INFO
+    NO_ACTIONS_FIELD = "no_actions_field", Severity.ERROR  # the team would look as if it did nothing
+    BAD_ACTIONS_FIELD = "bad_actions_field", Severity.ERROR
+    BAD_ACTION_LIST = "bad_action_list", Severity.ERROR  # actions skipped
+    BAD_ACTION_ENTRY = "bad_action_entry", Severity.ERROR  # action skipped
+    BAD_PURCHASE_DAY = "bad_purchase_day", Severity.ERROR  # action skipped
+    BAD_ACTIVATION_DAY = "bad_activation_day", Severity.WARNING  # action kept, activation day unknown
+    PENDING_AT_END = "pending_at_end", Severity.INFO
+    ACTION_AFTER_LAST_DAY = "action_after_last_day", Severity.WARNING
+    DUPLICATE_PENDING_ID = "duplicate_pending_id", Severity.WARNING
     # features step
-    GAME_LENGTH_ESTIMATED = "game_length_estimated"
-    GAME_LENGTH_UNKNOWN = "game_length_unknown"
+    GAME_LENGTH_ESTIMATED = "game_length_estimated", Severity.WARNING
+    GAME_LENGTH_UNKNOWN = "game_length_unknown", Severity.ERROR
     # rules step
-    RULE_SKIPPED = "rule_skipped"
-    # LLM step
-    LLM_UNAVAILABLE = "llm_unavailable"
-    LLM_TEXT_REJECTED = "llm_text_rejected"
-    # validation step: the text of the report
-    REPORT_STRUCTURE = "report_structure"
-    REPORT_TEAM_NAME = "report_team_name"
-    REPORT_NUMBER = "report_number"
-    REPORT_BANNED_PHRASE = "report_banned_phrase"
-
-
-SEVERITY: dict[IssueCode, Severity] = {
-    IssueCode.CONFIG_INVALID: Severity.ERROR,
-    IssueCode.EXPORT_NOT_FOUND: Severity.ERROR,
-    IssueCode.EXPORT_UNREADABLE: Severity.ERROR,
-    IssueCode.REPORT_NOT_SAVED: Severity.ERROR,
-
-    IssueCode.NO_TEAMS: Severity.ERROR,
-    IssueCode.BAD_TEAMS_FIELD: Severity.ERROR,
-    IssueCode.BAD_TEAM_ENTRY: Severity.ERROR,  # team skipped
-    IssueCode.MISSING_TEAM_NAME: Severity.ERROR,  # team skipped
-    IssueCode.PLAYER_COUNT_MISMATCH: Severity.WARNING,
-    IssueCode.NO_SIMULATION_DAYS: Severity.ERROR,
-    IssueCode.SIMULATION_DAYS_DIFFER: Severity.ERROR,  # every game is one year: a different value is a data error
-    IssueCode.UNKNOWN_ACTION_TYPE: Severity.WARNING,
-    IssueCode.BAD_FIELD: Severity.WARNING,
-
-    IssueCode.MISSING_SIMULATION_DAYS: Severity.WARNING,  # the session's value is used
-    IssueCode.MISSING_CURRENT_DAY: Severity.WARNING,
-    IssueCode.CURRENT_DAY_OUT_OF_RANGE: Severity.WARNING,
-    IssueCode.COMPLETED_BEFORE_LAST_DAY: Severity.WARNING,
-    IssueCode.TEAM_NOT_FINISHED: Severity.INFO,
-    IssueCode.NO_ACTIONS_FIELD: Severity.ERROR,  # the team would look as if it did nothing
-    IssueCode.BAD_ACTIONS_FIELD: Severity.ERROR,
-    IssueCode.BAD_ACTION_LIST: Severity.ERROR,  # actions skipped
-    IssueCode.BAD_ACTION_ENTRY: Severity.ERROR,  # action skipped
-    IssueCode.BAD_PURCHASE_DAY: Severity.ERROR,  # action skipped
-    IssueCode.BAD_ACTIVATION_DAY: Severity.WARNING,  # action kept, activation day unknown
-    IssueCode.PENDING_AT_END: Severity.INFO,
-    IssueCode.ACTION_AFTER_LAST_DAY: Severity.WARNING,
-    IssueCode.DUPLICATE_PENDING_ID: Severity.WARNING,
-
-    IssueCode.GAME_LENGTH_ESTIMATED: Severity.WARNING,
-    IssueCode.GAME_LENGTH_UNKNOWN: Severity.ERROR,
-
-    IssueCode.RULE_SKIPPED: Severity.WARNING,  # a rule needs data that is missing (e.g. the game length)
-
-    # the template sentences are used instead, so the report is complete
-    IssueCode.LLM_UNAVAILABLE: Severity.WARNING,
-    IssueCode.LLM_TEXT_REJECTED: Severity.WARNING,
-
-    # the report is still saved, but should not be used before this is fixed (usually a template in config/)
-    IssueCode.REPORT_STRUCTURE: Severity.ERROR,
-    IssueCode.REPORT_TEAM_NAME: Severity.ERROR,
-    IssueCode.REPORT_NUMBER: Severity.ERROR,
-    IssueCode.REPORT_BANNED_PHRASE: Severity.ERROR,
-}
-
-_missing = set(IssueCode) - set(SEVERITY)
-assert not _missing, f"issue codes without a severity: {_missing}"
+    RULE_SKIPPED = "rule_skipped", Severity.WARNING  # a rule needs data that is missing (e.g. the game length)
+    # LLM step: the template sentences are used instead, so the report is complete
+    LLM_UNAVAILABLE = "llm_unavailable", Severity.WARNING
+    LLM_TEXT_REJECTED = "llm_text_rejected", Severity.WARNING
+    # validation step: the text of the report. It is still saved, but should not be used before this is fixed
+    # (usually a template in config/)
+    REPORT_STRUCTURE = "report_structure", Severity.ERROR
+    REPORT_TEAM_NAME = "report_team_name", Severity.ERROR
+    REPORT_NUMBER = "report_number", Severity.ERROR
+    REPORT_BANNED_PHRASE = "report_banned_phrase", Severity.ERROR
 
 
 class DataIssue(BaseModel):
-    """One problem. The severity follows from the code (see SEVERITY)."""
+    """One problem. The severity follows from the code (see IssueCode)."""
     code: IssueCode
     message: str
     team: str | None = None
@@ -129,7 +88,7 @@ class DataIssue(BaseModel):
     @computed_field
     @property
     def severity(self) -> Severity:
-        return SEVERITY[self.code]
+        return self.code.severity
 
     def __str__(self) -> str:
         return f"Team '{self.team}': {self.message}" if self.team else self.message
