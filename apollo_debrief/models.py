@@ -107,6 +107,7 @@ class TeamFeatures(BaseModel):
     total_actions: int  # every action
     decisions: int  # actions that count as a decision
     decision_days: list[int]  # the day of each decision, in order; a day with two decisions is there twice
+    decision_actions: list[Action]  # the decisions themselves, by purchase day
     active_days: int  # number of distinct days with at least one decision
     first_action_day: int | None  # None = no decisions
     last_action_day: int | None

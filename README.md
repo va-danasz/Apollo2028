@@ -163,7 +163,8 @@ Maple (30 actions, first: day 1, last: day 340, reached day 364 of 364, end_reas
   asked (how much at once, temperature, seed, attempts, thinking, length and time limits).
 - `config/schema_map.yaml`: where each field is found in the export (session metadata, team name,
   game length, last day reached, end reason, actions).
-- `config/actions.yaml`: the category and readable name of each action type. An action type that is
+- `config/actions.yaml`: the category and readable name of each action type, and what a team did in a sentence
+  (`done`, e.g. "hired nurses"). An action type that is
   not listed there is reported as a warning and counted under "Other". A category can be marked
   `counts_as_decision: false` to leave it out of the timing features and of the comparison of the teams' categories.
 - `config/rules.yaml`: the fact rules: what each looks for (its kind and settings), where its facts go in

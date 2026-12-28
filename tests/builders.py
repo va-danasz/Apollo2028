@@ -53,7 +53,8 @@ CATALOG_DICT = {
     "categories": {
         "staffing": {
             "label": "Staffing",
-            "actions": {"hire_doctor": "Hire Physician", "hire_nurse": "Hire Nurse"},
+            "actions": {"hire_doctor": {"label": "Hire Physician", "done": "hired physicians"},
+                        "hire_nurse": "Hire Nurse"},
         },
         "staff_wellbeing": {
             "label": "Staff wellbeing",
@@ -202,6 +203,8 @@ def rule(kind="quiet_period", **settings) -> dict:
                                  "template": "{team}: {length}"},
         "busy_period": {"section": "by_days", "window_days": 30, "min_decisions": 3,
                         "template": "{team}: {decisions_in_period}"},
+        "repeated_action": {"section": "by_days", "min_count": {"opening": 3, "middle": 4, "final": 3},
+                            "template": "{team} {action_done}: {times}"},
         "category_outlier": {"section": "compare", "min_difference": 15, "min_count": 1,
                              "template": "{team}: {category} {share}"},
         "all_started": {"section": "opening", "max_fraction": 0.15, "template": "{team_count}: {latest_first_day}"},

@@ -8,7 +8,10 @@
 #                                   # (phases, quiet periods, busiest day) and of the comparison
 #                                   # of the teams' categories (category_outlier in rules.yaml)
 #       actions:
-#         <action type, as in the export>: <action name shown in reports>
+#         <action type, as in the export>: {label: <action name shown in reports>, done: <what the team did>}
+#                                   # done: in the past tense, to go after the team's name: "hired nurses".
+#                                   # Without it reports say: chose "<label>". For only a label, write
+#                                   # <action type>: <label>
 #
 # The game's "operations" group is split here into "training" and "policies".
 # Each action type may appear in one category only. An action type found in the export but
@@ -18,44 +21,44 @@ categories:
   staffing:
     label: Staffing
     actions:
-      hire_doctor: Hire Physician
-      hire_nurse: Hire Nurse
-      emergency_physician: Hire Physician (Agency)
-      emergency_nurse: Hire Nurse (Agency)
-      fire_physician: Fire Physician
-      fire_nurse: Fire Nurse
+      hire_doctor: {label: Hire Physician, done: hired physicians}
+      hire_nurse: {label: Hire Nurse, done: hired nurses}
+      emergency_physician: {label: Hire Physician (Agency), done: hired agency physicians}
+      emergency_nurse: {label: Hire Nurse (Agency), done: hired agency nurses}
+      fire_physician: {label: Fire Physician, done: dismissed physicians}
+      fire_nurse: {label: Fire Nurse, done: dismissed nurses}
 
   resources:
     label: Beds and equipment
     actions:
-      expand_capacity: Increase Bed Capacity
-      improve_facilities: Improve Equipment Pool
-      decommission_bed: Decommission Bed
-      decommission_equipment: Decommission Equipment
+      expand_capacity: {label: Increase Bed Capacity, done: increased bed capacity}
+      improve_facilities: {label: Improve Equipment Pool, done: improved the equipment pool}
+      decommission_bed: {label: Decommission Bed, done: decommissioned beds}
+      decommission_equipment: {label: Decommission Equipment, done: decommissioned equipment}
 
   staff_wellbeing:
     label: Staff wellbeing
     actions:
-      wellness_program: Wellness Program
-      peer_support: Peer Support
-      counseling_services: Counseling
-      protected_admin_time: Protected Admin Time
+      wellness_program: {label: Wellness Program, done: started a wellness program}
+      peer_support: {label: Peer Support, done: started peer support}
+      counseling_services: {label: Counseling, done: started counseling}
+      protected_admin_time: {label: Protected Admin Time, done: introduced protected admin time}
 
   training:
     label: Training
     actions:
-      continuing_professional_education: Continuing Professional Education Programs
-      communication_skills_training: Communication Skills Training
-      burnout_training: Burnout Training
+      continuing_professional_education: {label: Continuing Professional Education Programs, done: started continuing professional education programs}
+      communication_skills_training: {label: Communication Skills Training, done: started communication skills training}
+      burnout_training: {label: Burnout Training, done: started burnout training}
 
   policies:
     label: Policies
     actions:
-      enact_high_throughput_policy: Enact High Throughput Policy
-      withdraw_high_throughput_policy: Withdraw High Throughput Policy
+      enact_high_throughput_policy: {label: Enact High Throughput Policy, done: enacted the High Throughput Policy}
+      withdraw_high_throughput_policy: {label: Withdraw High Throughput Policy, done: withdrew the High Throughput Policy}
       # Switched off in the game since 2026-11-16; kept so that older exports still map.
-      enact_quality_treatment_policy: Enact Quality Treatment Policy
-      withdraw_quality_treatment_policy: Withdraw Quality Treatment Policy
+      enact_quality_treatment_policy: {label: Enact Quality Treatment Policy, done: enacted the Quality Treatment Policy}
+      withdraw_quality_treatment_policy: {label: Withdraw Quality Treatment Policy, done: withdrew the Quality Treatment Policy}
 
   dashboard:
     label: Dashboard unlocks

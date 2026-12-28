@@ -72,7 +72,9 @@ def busiest_day(per_day: Counter[int]) -> BusiestDay | None:
 
 
 def team_features(team: Team, length: int | None, phases: list[Phase], catalog: ActionCatalog) -> TeamFeatures:
-    days = [a.purchase_day for a in team.actions if catalog.counts_as_decision(a.category)]
+    decisions = sorted((a for a in team.actions if catalog.counts_as_decision(a.category)),
+                       key=lambda a: a.purchase_day)
+    days = [a.purchase_day for a in decisions]
     per_day = Counter(days)
     last_day_reached = team.current_day if team.current_day is not None else length
 
@@ -94,7 +96,8 @@ def team_features(team: Team, length: int | None, phases: list[Phase], catalog: 
         team=team.name,
         total_actions=len(team.actions),
         decisions=len(days),
-        decision_days=sorted(days),
+        decision_days=days,
+        decision_actions=decisions,
         active_days=len(per_day),
         first_action_day=min(days, default=None),
         last_action_day=max(days, default=None),

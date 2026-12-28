@@ -13,7 +13,7 @@
 #       template: "..."        # the sentence; {team} and the kind's evidence can be used as placeholders
 #       template_with_non_decisions: "..."
 #                              # optional, only for kinds about days (first_decision, quiet_period, longest_quiet_period,
-#                              # busy_period):
+#                              # busy_period, repeated_action):
 #                              # used instead of template when actions that do not count as a decision
 #                              # (counts_as_decision: false in actions.yaml, e.g. dashboard unlocks) fall
 #                              # on the fact's days. Leave it out to not mention such actions at all.
@@ -50,6 +50,11 @@
 #                   At most one per team; its days run from the first to the last decision in the window.
 #                   settings: window_days, min_decisions
 #                   evidence: first_busy_day, last_busy_day, decisions_in_period, decisions (in the whole game)
+#   repeated_action the team chose the same action several times within one phase, on at least two different days.
+#                   One fact for each such action and phase.
+#                   settings: min_count: the least number of times, for each phase (each at least 2)
+#                   evidence: times, first_day, last_day (of the action in that phase)
+#                   also: {action_done}, what the team did (e.g. "hired nurses", from actions.yaml)
 #   category_outlier  a category took up a much larger share of the team's decisions than of the other
 #                   teams' decisions. Compared with the median (middle value) of the others; only teams that
 #                   played the whole game, and only with at least 3 of them.
@@ -85,6 +90,10 @@
 #                   settings: min_overlap, min_common_days, as above
 #                   evidence: first_busy_day, last_busy_day (of all their busy periods together),
 #                             min_decisions_each (each team made at least this many decisions between them)
+#   repeated_action teams that repeated the same action in the same phase. No settings.
+#                   evidence: min_times_each (each team chose it at least this many times), first_day, last_day
+#                             (from the first to the last time any of them chose it)
+#                   also: {action_done}
 #   first_decision  teams whose first decisions came close to each other.
 #                   settings: max_days_apart (between the earliest and the latest)
 #                             template_same_day: the sentence if they all started on the same day
@@ -150,12 +159,14 @@ rules:
     importance: 5
     min_length_days: 60
     min_lead_days: 20
-    template: "{team} had the longest quiet period of all teams: no decisions from day {first_quiet_day} to day {last_quiet_day} ({length} days)."
-    template_with_non_decisions: "{team} had the longest quiet period of all teams: no decisions from day {first_quiet_day} to day {last_quiet_day} ({length} days). Its only actions in that time were: {non_decision_labels}."
+    template: "Of all teams, {team} had the longest period with no decisions, from day {first_quiet_day} to day {last_quiet_day} ({length} days)."
+    template_with_non_decisions: "Of all teams, {team} had the longest period with no decisions, from day {first_quiet_day} to day {last_quiet_day} ({length} days). Its only actions in that time were: {non_decision_labels}."
     question: "What was {team} paying attention to between day {first_quiet_day} and day {last_quiet_day}?"
     required_phrases:
       - *no_decisions
       - [longest, longer than any other, longer than every other, longer than all other, longer than the other]
+      - [of all teams, of all the teams, of any team, of any of the teams, among all teams, among all the teams, among the teams,
+         than any other team, than every other team, than all other teams, than all the other teams, than the other teams]
 
   quiet_end:
     kind: quiet_period
@@ -192,6 +203,23 @@ rules:
       min_common_days: 10
       template: "{teams} each made at least {min_decisions_each} decisions between day {first_busy_day} and day {last_busy_day}."
       question: "What was happening for {teams} between day {first_busy_day} and day {last_busy_day}?"
+
+  repeated_action:
+    kind: repeated_action
+    section: by_days
+    importance: 4         # before the quiet periods, like busy_period
+    min_count:            # the middle game is much longer than the other two
+      opening: 3
+      middle: 4
+      final: 3
+    template: "{team} {action_done} {times} times between day {first_day} and day {last_day}."
+    question: "What was {team} aiming for when it {action_done} {times} times between day {first_day} and day {last_day}?"
+    required_phrases:
+      - [at least, or more, no fewer than, no less than, a minimum of]   # in the group's sentence
+      - [each, both, every one, all, apiece]
+    group:
+      template: "{teams} each {action_done} at least {min_times_each} times between day {first_day} and day {last_day}."
+      question: "What were {teams} aiming for when they {action_done} several times?"
 
   category_focus:
     kind: category_outlier

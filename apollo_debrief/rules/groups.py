@@ -13,7 +13,8 @@ from typing import ClassVar
 from pydantic import Field
 
 from apollo_debrief.config_models import ActionCatalog
-from apollo_debrief.models import SessionFeatures
+from apollo_debrief.models import PhaseName, SessionFeatures
+from apollo_debrief.phases import phase_of
 from apollo_debrief.rounding import round_half_up
 from apollo_debrief.rules.base import Finding, GroupBase
 from apollo_debrief.rules.shares import category_shares
@@ -184,4 +185,33 @@ class CategoryGroup(GroupBase):
                 evidence={"min_share": int(least), "others_share": round_half_up(median(others))},
                 magnitude=min(f.magnitude for f in members),
                 params={"category": catalog.category_label(category)}, category=category, members=tuple(members)))
+        return groups
+
+
+class RepeatedActionGroup(GroupBase):
+    """Teams that repeated the same action in the same phase.
+
+    The fact's days run from the first to the last time any of them chose it, so each team chose it at least
+    `min_times_each` times between them.
+    """
+    EVIDENCE_KEYS = frozenset({"min_times_each", "first_day", "last_day"})
+    PARAM_KEYS = frozenset({"action_done"})
+
+    def find(self, findings: list[Finding], features: SessionFeatures, catalog: ActionCatalog) -> list[Finding]:
+        # a finding's days are all in one phase
+        same: dict[tuple[PhaseName, str], list[Finding]] = {}
+        for finding in findings:
+            same.setdefault((phase_of(finding.days[0], features.phases), finding.action_type), []).append(finding)
+
+        groups = []
+        for (_, action_type), members in same.items():
+            if len(members) < self.min_teams:
+                continue
+            days = min(f.days[0] for f in members), max(f.days[1] for f in members)
+            least = min(f.evidence["times"] for f in members)
+            groups.append(Finding(
+                teams=_teams(members),
+                evidence={"min_times_each": least, "first_day": days[0], "last_day": days[1]},
+                magnitude=least, days=days, params=members[0].params, action_type=action_type,
+                members=tuple(members)))
         return groups

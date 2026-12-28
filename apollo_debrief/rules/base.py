@@ -38,6 +38,7 @@ class Finding:
     days: tuple[int, int] | None = None  # first and last day the finding is about (both included)
     params: dict[str, str] = field(default_factory=dict)  # other values for the sentence, e.g. a category label
     category: str | None = None  # the category's id in actions.yaml, if the finding is about one
+    action_type: str | None = None  # the action type in actions.yaml, if the finding is about one
     members: tuple["Finding", ...] = ()  # only for a group: the findings it is made of
 
 

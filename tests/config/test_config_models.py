@@ -91,6 +91,17 @@ def test_lookup_known_and_unknown():
     assert catalog.lookup("") is None
 
 
+def test_action_done_falls_back_to_the_label():
+    assert make_catalog().action_done("hire_doctor") == "hired physicians"
+    assert make_catalog().action_done("hire_nurse") == 'chose "Hire Nurse"'
+
+
+@pytest.mark.parametrize("names", [{"done": "hired"}, {"label": "Hire", "done": ""}, {"label": "Hire", "typo": "x"}, None])
+def test_invalid_action_names(names):
+    with pytest.raises(ValidationError):
+        ActionCatalog.model_validate({"categories": {"a": {"label": "A", "actions": {"hire": names}}}})
+
+
 def test_category_labels():
     catalog = make_catalog()
     assert catalog.category_label("staffing") == "Staffing"
@@ -144,7 +155,7 @@ def test_two_catalogs_do_not_share_their_index():
     assert first.lookup("foo") is None
     assert other.lookup("hire_doctor") is None
     assert make_catalog().lookup("hire_doctor") is not None
-    assert CATALOG_DICT["categories"]["staffing"]["actions"]["hire_doctor"] == "Hire Physician"
+    assert CATALOG_DICT["categories"]["staffing"]["actions"]["hire_doctor"]["label"] == "Hire Physician"
 
 
 @pytest.mark.parametrize("first, second, match", [

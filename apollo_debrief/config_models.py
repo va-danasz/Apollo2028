@@ -150,19 +150,31 @@ class SchemaMap(_Strict):
 
 # --- actions.yaml ----------------------------------------------------------
 
+class ActionNames(_Strict):
+    """How reports name an action. In the file, a plain text is short for only a label."""
+    label: str
+    # What a team did, after its name and in the past tense: "hired nurses". Optional, see ActionCatalog.action_done.
+    done: str | None = Field(default=None, min_length=1)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _label_only(cls, data):
+        return {"label": data} if isinstance(data, str) else data
+
+
 class ActionCategory(_Strict):
     label: str
     # False: not a hospital-management decision (e.g. dashboard unlocks). Such actions are listed and
     # counted per category, but left out of the timing features (phases, quiet periods, busiest day).
     counts_as_decision: bool = True
-    actions: dict[str, str]  # action type -> readable label
+    actions: dict[str, ActionNames]  # by action type
 
 
 class ActionCatalog(_Strict):
     """Category and readable label of each action type. Look-ups go through `lookup`."""
     categories: dict[str, ActionCategory]
 
-    _index: dict[str, tuple[str, str]] = PrivateAttr(default_factory=dict)  # action type -> (category, label)
+    _index: dict[str, tuple[str, ActionNames]] = PrivateAttr(default_factory=dict)  # action type -> (category, names)
 
     @model_validator(mode="after")
     def _build_index(self):
@@ -174,16 +186,27 @@ class ActionCatalog(_Strict):
             same = labels.setdefault(category.label.strip().casefold(), category_id)
             if same != category_id:
                 raise ValueError(f"categories '{same}' and '{category_id}' have the same label, '{category.label}'")
-            for action_type, label in category.actions.items():
+            for action_type, names in category.actions.items():
                 if action_type in self._index:
                     raise ValueError(f"action type '{action_type}' is listed in both "
                                      f"'{self._index[action_type][0]}' and '{category_id}'")
-                self._index[action_type] = (category_id, label)
+                self._index[action_type] = (category_id, names)
         return self
 
     def lookup(self, action_type: str) -> tuple[str, str] | None:
         """(category id, label) of an action type, or None if it is not in the catalog."""
-        return self._index.get(action_type)
+        if action_type not in self._index:
+            return None
+        category_id, names = self._index[action_type]
+        return category_id, names.label
+
+    def action_done(self, action_type: str) -> str:
+        """What a team did, to put after its name: 'hired nurses', or 'chose "Hire Nurse"' if the file has no such text.
+
+        The action type must be in the catalog.
+        """
+        _, names = self._index[action_type]
+        return names.done or f'chose "{names.label}"'
 
     def category_label(self, category_id: str) -> str:
         if category_id in self.categories:

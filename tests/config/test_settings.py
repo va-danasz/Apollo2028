@@ -56,11 +56,17 @@ def test_real_catalog_has_dashboard_as_non_decision():
     assert catalog.counts_as_decision("staffing") is True
 
 
+def test_real_decisions_have_a_text_for_what_the_team_did():
+    categories = load_action_catalog().categories.values()
+    assert [a for c in categories if c.counts_as_decision for a, names in c.actions.items() if not names.done] == []
+
+
 def test_real_texts_have_no_banned_phrases():
     config = load_config()
     texts = [config.report.title, config.report.empty_section, *config.report.questions.general]
     for r in load_rules().rules.values():
         texts += [t for t in (r.template, r.template_with_non_decisions, r.question) if t]
+    texts += [names.done for c in load_action_catalog().categories.values() for names in c.actions.values() if names.done]
     for text in texts:
         found = [p for code, p in check_text(text, None, [], config.validation.banned_phrases)]
         assert found == [], text

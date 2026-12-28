@@ -102,7 +102,7 @@ def test_default_output(export_file, output_dir):
     assert sum(line.startswith("- ") and line.endswith("?") for line in questions) == 3
     assert headings[0].startswith("# ")
     # from the real rules.yaml: Alpha decided on days 5, 120 and 363
-    assert any(line.startswith("- Alpha ") for line in lines[lines.index("## Middle game"):])
+    assert any("Alpha" in line for line in lines[lines.index("## Middle game"):])
 
 
 def test_relative_path_from_another_directory(export_file):
@@ -190,11 +190,11 @@ def test_default_output_folder_is_in_the_project(project_copy, export_file):
 def test_invalid_report_is_an_error_but_is_saved(project_copy, export_file, output_dir):
     rules = project_copy / "config" / "rules.yaml"
     text = rules.read_text(encoding="utf-8")
-    rules.write_text(text.replace("no decisions from", "failed, no decisions from"), encoding="utf-8")
+    rules.write_text(text.replace("no decisions, from", "no decisions, failed, from"), encoding="utf-8")
     result = run(export_file, main=project_copy / "main.py")
     assert result.returncode == 0, result.stderr
     assert not result.stdout.startswith("Errors: 0")
-    assert "ERROR [report_banned_phrase] Middle game: banned phrase 'failed' in \"Alpha" in result.stdout
+    assert "ERROR [report_banned_phrase] Middle game: banned phrase 'failed' in \"Of all teams, Alpha" in result.stdout
     assert len(list(output_dir.glob("*.md"))) == 1
 
 
@@ -248,7 +248,7 @@ def test_report_phrased_by_the_llm(export_file, output_dir, llm_env):
     assert "The LLM (fake) is phrasing the report" in result.stderr
     assert re.search(r"(?m)^Wording: (\d+) of \1 sentences by the LLM \(fake\)$", result.stdout)
     report, = output_dir.glob("*.md")
-    assert "- In this game, Alpha had the longest quiet period" in report.read_text(encoding="utf-8")
+    assert "- In this game, Of all teams, Alpha had the longest period" in report.read_text(encoding="utf-8")
     meta = json.loads(report.with_suffix(".json").read_text(encoding="utf-8"))
     assert meta["model"] == "fake" and meta["prompt_version"] and meta["seed"] is not None
     assert re.fullmatch(r"\d+\.\d+\.\d+", meta["program_version"])
@@ -265,7 +265,7 @@ def test_llm_not_running_gives_the_template_report(export_file, output_dir):
     assert result.stdout.count("WARNING [llm_unavailable]") == 1
     assert "Wording: 0 of " in result.stdout
     report, = output_dir.glob("*.md")
-    assert "- Alpha had the longest quiet period" in report.read_text(encoding="utf-8")
+    assert "- Of all teams, Alpha had the longest period" in report.read_text(encoding="utf-8")
     assert json.loads(report.with_suffix(".json").read_text(encoding="utf-8"))["model"] == "template"
 
 
