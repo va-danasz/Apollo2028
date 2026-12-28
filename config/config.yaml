@@ -32,7 +32,8 @@ report:
     compare: 5               # similar teams and outliers
   max_per_topic:             # at most this many facts about a topic in each section (`topic` in rules.yaml; every topic
                              # needs a limit). Only a team that would not be in the report at all may go over it.
-    quiet: 1                 # periods without decisions
+    quiet: 1                 # periods without decisions during the game
+    quiet_end: 1             # no decisions until the end of the game
     repeats: 2               # the same action several times
   empty_section: There is nothing specific to report here.   # shown in a section without facts
   # Questions at the end of the report: open and neutral, no praise or criticism.

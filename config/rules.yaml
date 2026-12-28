@@ -203,7 +203,7 @@ rules:
 
   quiet_end:
     kind: quiet_period
-    topic: quiet
+    topic: quiet_end      # not quiet: a shorter break that several teams share would take its place
     section: final
     importance: 3
     min_length_days: 30
