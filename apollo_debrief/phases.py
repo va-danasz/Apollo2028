@@ -5,6 +5,11 @@ from apollo_debrief.models import Phase, PhaseName
 from apollo_debrief.rounding import round_half_up
 
 
+# As in a sentence: "5 of its 6 decisions in the final stretch".
+PHASE_NAMES = {PhaseName.OPENING: "the opening", PhaseName.MIDDLE: "the middle game",
+               PhaseName.FINAL: "the final stretch"}
+
+
 def make_phases(length: int, cfg: PhasesConfig) -> list[Phase]:
     """Split days 1..length into opening, middle and final stretch (inclusive day ranges)."""
     opening_last = max(1, round_half_up(cfg.opening_until * length))

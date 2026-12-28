@@ -2,22 +2,11 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
-
 from apollo_debrief.config_models import OTHER_CATEGORY, ActionCatalog
 from apollo_debrief.models import Action, PhaseName, SessionFeatures
 from apollo_debrief.phases import phase_of
-from apollo_debrief.rules.base import Finding, RuleBase
+from apollo_debrief.rules.base import Finding, MinCountPerPhase, RuleBase
 from apollo_debrief.rules.groups import RepeatedActionGroup
-
-
-class MinCountPerPhase(BaseModel):
-    """The phases have very different lengths, so each has its own minimum."""
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    opening: int = Field(ge=2)
-    middle: int = Field(ge=2)
-    final: int = Field(ge=2)
 
 
 class RepeatedActionRule(RuleBase):
@@ -45,7 +34,7 @@ class RepeatedActionRule(RuleBase):
                     repeats.setdefault((phase_of(a.purchase_day, features.phases), a.action_type), []).append(a)
             for (phase, action_type), actions in repeats.items():
                 first, last = actions[0].purchase_day, actions[-1].purchase_day
-                if len(actions) < getattr(self.min_count, phase.value) or first == last:
+                if len(actions) < self.min_count.of(phase) or first == last:
                     continue
                 findings.append(Finding(
                     teams=(t.team,),

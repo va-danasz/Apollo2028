@@ -215,3 +215,21 @@ class RepeatedActionGroup(GroupBase):
                 magnitude=least, days=days, params=members[0].params, action_type=action_type,
                 members=tuple(members)))
         return groups
+
+
+class PhaseFocusGroup(GroupBase):
+    """Teams that used most of their decisions in the same phase on the same category.
+
+    Without numbers: "most" is true for every member, because the rule's min_share is above 50%.
+    """
+    EVIDENCE_KEYS = frozenset()
+    PARAM_KEYS = frozenset({"category", "phase"})
+
+    def find(self, findings: list[Finding], features: SessionFeatures, catalog: ActionCatalog) -> list[Finding]:
+        # a finding's days are those of its phase
+        same: dict[tuple[tuple[int, int], str], list[Finding]] = {}
+        for finding in findings:
+            same.setdefault((finding.days, finding.category), []).append(finding)
+        return [Finding(teams=_teams(members), evidence={}, magnitude=min(f.magnitude for f in members), days=days,
+                        params=members[0].params, category=category, members=tuple(members))
+                for (days, category), members in same.items() if len(members) >= self.min_teams]

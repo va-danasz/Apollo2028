@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 
 from apollo_debrief.config_models import ActionCatalog
 from apollo_debrief.english_text import has_phrase
-from apollo_debrief.models import Fact, Section, SessionFeatures
+from apollo_debrief.models import Fact, PhaseName, Section, SessionFeatures
 
 BY_DAYS = "by_days"  # section value: the section follows from the phase of the fact's days
 
@@ -58,6 +58,21 @@ def template_fields(template: str) -> set[str]:
 # Different ways to say the same thing, e.g. ["at least", "or more"]. The first one is the wording of the template.
 PhraseChoice = Annotated[list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]],
                          Field(min_length=1)]
+
+
+class PerPhase[T](BaseModel):
+    """A setting with its own value for each phase, because the phases have very different lengths."""
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    opening: T
+    middle: T
+    final: T
+
+    def of(self, phase: PhaseName) -> T:
+        return getattr(self, phase.value)
+
+
+MinCountPerPhase = PerPhase[Annotated[int, Field(ge=2)]]
 
 
 class RulePart(BaseModel):

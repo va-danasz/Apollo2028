@@ -13,7 +13,7 @@
 #       template: "..."        # the sentence; {team} and the kind's evidence can be used as placeholders
 #       template_with_non_decisions: "..."
 #                              # optional, only for kinds about days (first_decision, quiet_period, longest_quiet_period,
-#                              # busy_period, repeated_action):
+#                              # busy_period, repeated_action, phase_focus):
 #                              # used instead of template when actions that do not count as a decision
 #                              # (counts_as_decision: false in actions.yaml, e.g. dashboard unlocks) fall
 #                              # on the fact's days. Leave it out to not mention such actions at all.
@@ -55,6 +55,13 @@
 #                   settings: min_count: the least number of times, for each phase (each at least 2)
 #                   evidence: times, first_day, last_day (of the action in that phase)
 #                   also: {action_done}, what the team did (e.g. "hired nurses", from actions.yaml)
+#   phase_focus     the team used most of its decisions in one phase on one category. Not compared with the other
+#                   teams. Only phases the team played to their last day.
+#                   settings, both for each phase:
+#                             min_share: the least part of its decisions in the phase, in % (above 50, at most 100)
+#                             min_count: the least number of decisions in the category (at least 2)
+#                   evidence: category_decisions, phase_decisions (all its decisions in the phase)
+#                   also: {category}, the category's label, and {phase}, e.g. "the final stretch"
 #   category_outlier  a category took up a much larger share of the team's decisions than of the other
 #                   teams' decisions. Compared with the median (middle value) of the others; only teams that
 #                   played the whole game, and only with at least 3 of them.
@@ -94,6 +101,8 @@
 #                   evidence: min_times_each (each team chose it at least this many times), first_day, last_day
 #                             (from the first to the last time any of them chose it)
 #                   also: {action_done}
+#   phase_focus     teams with the same category in the same phase. No settings, no evidence.
+#                   also: {category}, {phase}
 #   first_decision  teams whose first decisions came close to each other.
 #                   settings: max_days_apart (between the earliest and the latest)
 #                             template_same_day: the sentence if they all started on the same day
@@ -220,6 +229,27 @@ rules:
     group:
       template: "{teams} each {action_done} at least {min_times_each} times between day {first_day} and day {last_day}."
       question: "What were {teams} aiming for when they {action_done} several times?"
+
+  phase_focus:
+    kind: phase_focus
+    section: by_days
+    importance: 4
+    min_share:            # % of the team's decisions in the phase
+      opening: 60
+      middle: 60
+      final: 60
+    min_count:            # so that 1 decision of 1 is not a focus
+      opening: 3
+      middle: 4
+      final: 3
+    template: "{team} used {category_decisions} of its {phase_decisions} decisions in {phase} on {category}."
+    question: "What was {team} aiming for with its decisions on {category} in {phase}?"
+    required_phrases:
+      - [most, more than half, the majority]   # in the group's sentence
+      - [each, both, every one, all, apiece]
+    group:
+      template: "{teams} each used most of their decisions in {phase} on {category}."
+      question: "What were {teams} aiming for with their decisions on {category} in {phase}?"
 
   category_focus:
     kind: category_outlier
