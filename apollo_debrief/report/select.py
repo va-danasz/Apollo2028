@@ -10,8 +10,9 @@ def select_facts(facts: list[Fact], max_per_section: int,
     First one fact for each team, so that as many teams as possible are in the report, then the most important
     remaining facts. Facts must come in the order of SessionFacts (most important first), and keep it.
 
-    max_per_topic: at most this many facts with a topic in each section. Only a team that would not be in the
-    report at all may go over it, if its section still has a free place.
+    max_per_topic: at most this many facts with a topic in each section. These places are kept for the topic's
+    most important facts, so that a less important one does not take them only because its team is covered first.
+    Only a team that would not be in the report at all may go over the limit, if its section still has a free place.
 
     A fact about several teams is left out if any of them already has a fact in that section, and the same thing
     is never said twice, not even in different sections (see _say_the_same). A fact about all teams names none,
@@ -22,6 +23,12 @@ def select_facts(facts: list[Fact], max_per_section: int,
 
     def topic_is_full(fact: Fact) -> bool:
         return fact.topic in limits and sum(f.topic == fact.topic for f in selected[fact.section]) >= limits[fact.topic]
+
+    def is_among_the_first_of_its_topic(fact: Fact) -> bool:
+        if fact.topic not in limits:
+            return True
+        same = [f for f in facts if (f.section, f.topic) == (fact.section, fact.topic)]
+        return fact in same[:limits[fact.topic]]
 
     def add_if_free(fact: Fact) -> bool:
         chosen = selected[fact.section]
@@ -38,7 +45,7 @@ def select_facts(facts: list[Fact], max_per_section: int,
             if team in covered:  # maybe by a fact about several teams
                 continue
             for fact in candidates:
-                if (over_limit or not topic_is_full(fact)) and add_if_free(fact):
+                if (over_limit or is_among_the_first_of_its_topic(fact)) and add_if_free(fact):
                     covered.update(fact.teams)
                     break
 

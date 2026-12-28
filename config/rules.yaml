@@ -75,6 +75,15 @@
 #                   decisions in the category)
 #                   evidence: category_decisions, decisions (in the whole game), share and others_share (in %)
 #                   also: {category}, the category's label
+#   similar_mix     teams that divided their decisions among the categories in a similar way, and used the same
+#                   category most. Each fact is about two or more teams: {teams}, no group. Only teams that
+#                   played the whole game.
+#                   settings: max_difference: any two of the teams differ by at most this many % of their decisions
+#                             (these would have to be in other categories to make the two teams equal)
+#                             min_decisions (of each team)
+#                             template_same_share: the sentence if min_share and max_share are equal
+#                   evidence: min_share, max_share (the teams' lowest and highest share of the category, in %)
+#                   also: {category}, the category they used most
 #   all_started     every team made its first decision within the first max_fraction of the game.
 #                   About all teams together (at least 3): no {team}, no group.
 #                   settings: max_fraction (above 0, at most 1)
@@ -299,6 +308,20 @@ rules:
       importance: 4
       template: "{teams} each used at least {min_share}% of their decisions on {category}. For the other teams, the typical share was {others_share}%."
       question: "What were {teams} aiming for with their decisions on {category}?"
+
+  similar_mix:
+    kind: similar_mix
+    section: compare
+    importance: 4
+    max_difference: 15    # two teams of the sample export typically differ by 27
+    min_decisions: 10
+    template: "{teams} divided their decisions among the categories in a similar way. Each used {min_share}% to {max_share}% of them on {category}, more than on any other category."
+    template_same_share: "{teams} divided their decisions among the categories in a similar way. Each used {max_share}% of them on {category}, more than on any other category."
+    question: "What did {teams} consider when they divided their decisions among the categories?"
+    required_phrases:
+      - [similar, similarly, alike, much the same]
+      - [each, both, every one, all, apiece]
+      - [more than on any other, more than any other, more than in any other, more than for any other, most, largest]
 
   # About all teams together, so that the report says something even if no team stands out.
   everyone_started:

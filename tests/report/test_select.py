@@ -157,6 +157,21 @@ def test_a_team_with_no_other_fact_may_go_over_the_topic_limit():
     assert select_facts([a, b, c], 2, {"quiet": 1})[Section.OPENING] == [a, c]
 
 
+def test_the_places_of_a_topic_are_for_its_most_important_facts():
+    longest = quiet("A", section=Section.MIDDLE, importance=5)
+    shorter = quiet("B", section=Section.MIDDLE, importance=4)
+    a_opening, a_final, b_final = fact("A"), fact("A", section=Section.FINAL), fact("B", section=Section.FINAL)
+    # B fits into fewer sections, so it is covered first, but not with the place of the longest one
+    selected = select_facts([a_opening, longest, shorter, a_final, b_final], 3, {"quiet": 1})
+    assert (selected[Section.MIDDLE], selected[Section.FINAL]) == ([longest], [a_final, b_final])
+
+
+def test_an_unused_place_of_a_topic_goes_to_its_next_fact():
+    major = fact("A", importance=5)
+    first, second = quiet("A", importance=4), quiet("B", importance=3)  # A already has a fact there
+    assert select_facts([major, first, second], 3, {"quiet": 1})[Section.OPENING] == [major, second]
+
+
 def test_facts_without_a_topic_have_no_limit():
     facts = [fact(name) for name in "ABC"]
     assert select_facts(facts, 3, {"quiet": 1})[Section.OPENING] == facts
