@@ -101,7 +101,9 @@ With `--categories`: a table with one row per team and the number of actions in 
 
 The last two lines say who wrote the sentences (`Wording:`) and give the full path of the saved **debrief report**;
 the report itself is not printed. It is a Markdown file with the sections Opening, Middle game, Final stretch,
-Similar teams and outliers, and Questions for the debrief. Each section has a few facts, at most one per team. They
+Similar teams and outliers, and Questions for the debrief. The headings of the first three also give their days; a
+period that reaches into another section is in the one with most of its days. Each section has a few facts, at most one
+per team, or two if one of them is about several teams. They
 are picked in two rounds: first one fact for each team, so that as many teams as possible are mentioned, then the
 most important of the rest. A fact about a group of teams is used instead of the facts of its teams, never together with
 them; the same period of a team is not mentioned twice either. It gives only their common numbers (e.g. the days when none of them made a decision). They are first written with the templates in `config/rules.yaml`. A section without facts gets one neutral sentence. The

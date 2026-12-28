@@ -4,6 +4,7 @@ import pytest
 
 from apollo_debrief.models import Question, Report, ReportSection, Section, Statement
 from apollo_debrief.report.markdown import SECTION_TITLES, escape, to_markdown
+from apollo_debrief.phases import make_phases
 from builders import fact, make_config
 
 
@@ -11,14 +12,17 @@ def test_every_section_has_a_title():
     assert set(SECTION_TITLES) == set(Section)
 
 
-def test_markdown():
+@pytest.mark.parametrize("length, days", [(364, " (days 1–55)"), (None, "")])
+def test_markdown(length, days):
     statements = [Statement(text=t, fact=fact()) for t in ("One.", "*Two*.")]
     report = Report(sections=[ReportSection(section=Section.OPENING, statements=statements),
                               ReportSection(section=Section.COMPARE, statements=[])],
                     questions=[Question(text="Why _now_?"), Question(text="And then?")])
-    assert to_markdown(report, make_config().report) == (
+    config = make_config()
+    phases = make_phases(length, config.phases) if length else []  # the game length can be unknown
+    assert to_markdown(report, phases, config.report) == (
         "# Test report\n\n"
-        "## Opening\n\n- One.\n- \\*Two\\*.\n\n"
+        f"## Opening{days}\n\n- One.\n- \\*Two\\*.\n\n"
         "## Similar teams and outliers\n\nNothing here.\n\n"
         "## Questions for the debrief\n\n- Why \\_now\\_?\n- And then?\n")
 

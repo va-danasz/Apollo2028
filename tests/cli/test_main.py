@@ -96,13 +96,14 @@ def test_default_output(export_file, output_dir):
     report, = output_dir.glob("*.md")
     lines = report.read_text(encoding="utf-8").splitlines()
     headings = [line for line in lines if line.startswith("#")]
-    assert headings[1:] == ["## Opening", "## Middle game", "## Final stretch", "## Similar teams and outliers",
+    assert headings[1:] == ["## Opening (days 1–55)", "## Middle game (days 56–291)",
+                            "## Final stretch (days 292–364)", "## Similar teams and outliers",
                             "## Questions for the debrief"]
     questions = lines[lines.index("## Questions for the debrief"):]
     assert sum(line.startswith("- ") and line.endswith("?") for line in questions) == 4
     assert headings[0].startswith("# ")
     # from the real rules.yaml: Alpha decided on days 5, 120 and 363
-    assert any("Alpha" in line for line in lines[lines.index("## Middle game"):])
+    assert any("Alpha" in line for line in lines[lines.index(headings[2]):])
 
 
 def test_relative_path_from_another_directory(export_file):

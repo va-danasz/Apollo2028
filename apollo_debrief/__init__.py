@@ -15,10 +15,10 @@ Step 7 and the Markdown text are run by cli.py, because pipeline.py saves nothin
 
 Shared by the steps: models.py (the data passed between them), issues.py (data problems),
 config_models.py and settings.py (the files in config/), phases.py (the days of each phase),
-rounding.py and english_text.py (small helpers), render.py (the text printed on the terminal), terminal.py (when to use colours).
+rounding.py and english_text.py (small helpers), render.py (the text printed on the terminal), terminal.py (when to use colors).
 """
 
 # Saved with every report. MAJOR.MINOR.PATCH: raise MINOR when the reports or their .json change (e.g. a new
 # kind of fact), PATCH for a fix or a change that cannot be seen in them. Changes in config/ need no new version
 # (config_hash shows them), and the prompts have their own (llm/prompt.py).
-__version__ = "0.9.0"
+__version__ = "0.10.0"

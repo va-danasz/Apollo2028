@@ -49,7 +49,7 @@ def main() -> None:
 
     llm = OpenAiCompatibleClient(llm_settings, configs.config.llm) if llm_settings else None
     if llm:
-        print(f"The LLM ({llm.model}) is phrasing the report. This can take a few minutes...",
+        print(f"The LLM ({llm.model}) is phrasing the report. This can take a few moments...",
               file=sys.stderr, flush=True)
     result = run_pipeline(raw, configs, llm)
 
@@ -168,6 +168,7 @@ def save(result: PipelineResult, config: Config, llm: LlmClient | None, export_p
                                   created_at=datetime.now().astimezone().replace(microsecond=0),
                                   export_file=export_path.name, export_hash=files_hash(export_path),
                                   config_hash=config_hash(), **llm_metadata)
-        return save_report(to_markdown(result.report, config.report), metadata, line_records(result.report), output_dir)
+        markdown = to_markdown(result.report, result.features.phases, config.report)
+        return save_report(markdown, metadata, line_records(result.report), output_dir)
     except OSError as e:
         fail(IssueCode.REPORT_NOT_SAVED, f"The report could not be saved in {output_dir}: {e}")
