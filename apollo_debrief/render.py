@@ -4,7 +4,10 @@ from collections import Counter
 
 from apollo_debrief.config_models import ActionCatalog, GapsConfig
 from apollo_debrief.issues import DataIssue, Severity, of_severity
-from apollo_debrief.models import GapKind, LoadedSession, PhaseName, SessionFacts, SessionFeatures, Team
+from apollo_debrief.models import (
+    GapKind, LoadedSession, PhaseName, RephrasedReport, SessionFacts, SessionFeatures, Team,
+)
+from apollo_debrief.terminal import RED, RESET
 
 UNKNOWN = "unknown"
 
@@ -18,13 +21,12 @@ def plural(n: int, word: str) -> str:
     return f"{n} {word}" if n == 1 else f"{n} {word}s"
 
 
-# ANSI colour codes. Colours are only used when the caller asks for them (see main.use_color).
+# ANSI colour codes. Colours are only used when the caller asks for them (see terminal.use_color).
 COLORS = {
-    Severity.ERROR: "\033[31m",  # red
+    Severity.ERROR: RED,
     Severity.WARNING: "\033[38;5;208m",  # orange (256-colour palette)
     Severity.INFO: "\033[32m",  # green
 }
-RESET = "\033[0m"
 
 
 def paint(text: str, severity: Severity, color: bool) -> str:
@@ -148,3 +150,11 @@ def render_facts(facts: SessionFacts) -> str:
         lines.append(f"      evidence: {evidence}; phases: {phases}")
         lines += [f"      {k}: {v}" for k, v in f.params.items()]
     return "\n".join(lines)
+
+
+def render_wording(rephrased: RephrasedReport | None, model: str | None) -> str:
+    """Who wrote the sentences of the report. Both None: no LLM was used."""
+    if rephrased is None:
+        return "Wording: template sentences (no LLM is set in .env)"
+    others = ", the others are template sentences" if rephrased.accepted < rephrased.total else ""
+    return f"Wording: {rephrased.accepted} of {rephrased.total} sentences by the LLM ({model}){others}"

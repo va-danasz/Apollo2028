@@ -77,7 +77,8 @@ def make_catalog() -> ActionCatalog:
 
 
 def make_config(opening_until=0.15, final_from=0.80, min_length_days=21, top_n=2,
-                max_facts_per_section=3, from_facts=2, send_by="line") -> Config:
+                max_facts_per_section=3, from_facts=2, send_by="line",
+                general=("G1?", "G2?", "G3?")) -> Config:
     return Config.model_validate({
         "fallback_export_path": "data/does_not_exist.json",
         "output_dir": "does_not_exist",
@@ -85,7 +86,7 @@ def make_config(opening_until=0.15, final_from=0.80, min_length_days=21, top_n=2
         "gaps": {"min_length_days": min_length_days, "top_n": top_n},
         "report": {"title": "Test report", "max_facts_per_section": max_facts_per_section,
                    "empty_section": "Nothing here.",
-                   "questions": {"total": 3, "from_facts": from_facts, "general": ["G1?", "G2?", "G3?"]}},
+                   "questions": {"total": 3, "from_facts": from_facts, "general": list(general)}},
         "validation": {"banned_phrases": ["because", "due to", "best"]},
         "llm": {"send_by": send_by, "temperature": 0, "seed": 1, "attempts": 3, "max_tokens": 100, "timeout_seconds": 5},
     })

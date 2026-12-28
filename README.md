@@ -62,7 +62,8 @@ schema map, catalog and config, so editing `config/` does not change their resul
 | `tests/validation/` | checking the text: sections, team names, numbers, banned phrases, rephrased sentences          |
 | `tests/llm/`      | the LLM client against a small test server; phrasing the report with a mock LLM: retries, fallback |
 | `tests/store/`    | saving the report, its metadata and the evidence of each line, never overwriting                 |
-| `tests/render/`   | the printed text (issue lists, session, teams, category table, features, facts), joining lists in a sentence |
+| `tests/render/`   | the printed text (issue lists, session, teams, category table, features, facts, who wrote the sentences), joining lists in a sentence |
+| `tests/test_pipeline.py` | every step together, from a raw export to the checked report, with a mock LLM             |
 | `tests/cli/`      | `main.py` run as a separate program: flags, exit codes, broken config, wrong Python version, the LLM step with a fake server |
 
 `tests/cli/test_main.py` also runs the program on every `data/*.json` export found locally (only checks that it
