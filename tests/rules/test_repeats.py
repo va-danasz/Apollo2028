@@ -10,7 +10,7 @@ from apollo_debrief.report.verbalize import verbalize
 from apollo_debrief.rules.evaluate import evaluate_rules
 from builders import action, codes, facts, make_catalog, make_config, make_rules, rule, session, team
 
-GROUP = {"template": "{teams} {action_done} {min_times_each}x, {first_day}-{last_day}"}
+GROUP = {"template": "{teams} {action_done} {min_times_each}x in {phase}"}
 
 
 def on(name, *days, action_type="hire_doctor"):
@@ -77,14 +77,16 @@ def test_repeated_actions_need_the_game_length():
 
 # --- groups -----------------------------------------------------------------------------------
 
-def test_group_has_the_least_count_and_all_the_days():
+def test_group_has_the_least_count_and_the_phase():
     rules = {"r": rule("repeated_action", group=GROUP)}
     a, b = on("A", 10, 20, 30, 40), on("B", 5, 6, 7)
     group = facts(a, b, **rules).facts[0]
     assert (group.teams, group.section) == (("A", "B"), Section.OPENING)
-    assert group.evidence == {"min_times_each": 3, "first_day": 5, "last_day": 40}
+    assert group.evidence == {"min_times_each": 3}  # no days: the teams' own days can differ
+    assert group.params == {"action_done": "hired physicians", "phase": "the opening"}
+    assert group.days == (5, 40)  # for the section only
     assert [f.teams for f in group.members] == [("A",), ("B",)]
-    assert verbalize(group, make_rules(**rules).rules["r"]) == "A and B hired physicians 3x, 5-40"
+    assert verbalize(group, make_rules(**rules).rules["r"]) == "A and B hired physicians 3x in the opening"
 
 
 @pytest.mark.parametrize("other", [
@@ -110,6 +112,7 @@ def test_group_needs_min_teams():
     {"min_count": {"opening": 3, "middle": 4, "final": 3, "end": 3}},
     {"template": "{category}"},
     {"group": {"template": "{teams}: {times}"}},  # the teams' own counts differ
+    {"group": {"template": "{teams}: {first_day}"}},  # and so do their days
 ])
 def test_invalid_settings(bad):
     with pytest.raises(ValidationError):

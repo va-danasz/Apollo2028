@@ -120,9 +120,9 @@
 #   steady_pace     every team that decided throughout the game. No settings.
 #                   evidence: longest_quiet_days (no team had a longer quiet period)
 #   repeated_action teams that repeated the same action in the same phase. No settings.
-#                   evidence: min_times_each (each team chose it at least this many times), first_day, last_day
-#                             (from the first to the last time any of them chose it)
-#                   also: {action_done}
+#                   evidence: min_times_each (each team chose it at least this many times). No days: the teams may
+#                             have done it at different times within the phase.
+#                   also: {action_done}, {phase}
 #   phase_focus     teams with the same category in the same phase. No settings, no evidence.
 #                   also: {category}, {phase}
 #   first_decision  teams whose first decisions came close to each other.
@@ -268,7 +268,7 @@ rules:
       - [at least, or more, no fewer than, no less than, a minimum of]   # in the group's sentence
       - [each, both, every one, all, apiece]
     group:
-      template: "{teams} each {action_done} at least {min_times_each} times between day {first_day} and day {last_day}."
+      template: "{teams} each {action_done} at least {min_times_each} times in {phase}."
       question: "What were {teams} aiming for when they {action_done} several times?"
 
   phase_focus:
