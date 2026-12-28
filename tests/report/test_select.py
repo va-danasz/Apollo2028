@@ -126,5 +126,41 @@ def test_select_fact_about_all_teams_blocks_no_team():
     assert select_facts([everyone, a, b], 2)[Section.OPENING] == [a, b]  # teams are covered first
 
 
+# --- topics -----------------------------------------------------------------------------------
+
+def quiet(name, **fields):
+    return fact(name, rule_id=f"quiet_{name}", topic="quiet", **fields)
+
+
+def test_topic_limit_leaves_the_place_to_another_fact():
+    a, b, other = quiet("A", importance=5), quiet("B", importance=5), fact("C", importance=1)
+    b_final = fact("B", section=Section.FINAL)
+    facts = [a, b, other, b_final]
+    assert select_facts(facts, 2)[Section.OPENING] == [a, other]  # C has no other place
+    assert select_facts(facts, 3)[Section.OPENING] == [a, b, other]
+    assert select_facts(facts, 3, {"quiet": 1})[Section.OPENING] == [a, other]
+    assert select_facts(facts, 3, {"quiet": 2})[Section.OPENING] == [a, b, other]
+
+
+def test_topic_limit_is_per_section_and_topic():
+    a, a_final = quiet("A"), quiet("A", section=Section.FINAL)
+    b = fact("B", topic="busy")
+    selected = select_facts([a, b, a_final], 3, {"quiet": 1, "busy": 1})
+    assert (selected[Section.OPENING], selected[Section.FINAL]) == ([a, b], [a_final])
+
+
+def test_a_team_with_no_other_fact_may_go_over_the_topic_limit():
+    a, b = quiet("A"), quiet("B")
+    assert select_facts([a, b], 3, {"quiet": 1})[Section.OPENING] == [a, b]
+    # but not over the limit of the section, and other teams go first
+    c = fact("C", importance=1)
+    assert select_facts([a, b, c], 2, {"quiet": 1})[Section.OPENING] == [a, c]
+
+
+def test_facts_without_a_topic_have_no_limit():
+    facts = [fact(name) for name in "ABC"]
+    assert select_facts(facts, 3, {"quiet": 1})[Section.OPENING] == facts
+
+
 def test_select_without_facts_has_every_section():
     assert select_facts([], 3) == {s: [] for s in Section}

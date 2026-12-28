@@ -111,8 +111,22 @@ def load_rules() -> RulesConfig:
 
 def load_configs() -> Configs:
     """Every file in config/. Raises ConfigError for the first one that cannot be used."""
-    return Configs(config=load_config(), schema_map=load_schema_map(), catalog=load_action_catalog(),
-                   rules=load_rules())
+    configs = Configs(config=load_config(), schema_map=load_schema_map(), catalog=load_action_catalog(),
+                      rules=load_rules())
+    _check_topics(configs)
+    return configs
+
+
+def _check_topics(configs: Configs) -> None:
+    """The topics in rules.yaml and their limits in config.yaml must match, so that a typo cannot switch a limit off."""
+    used = {rule.topic for rule in configs.rules.rules.values() if rule.topic is not None}
+    limited = set(configs.config.report.max_per_topic)
+    if missing := sorted(used - limited):
+        raise ConfigError(f"config/rules.yaml uses a topic without a limit in config/config.yaml "
+                          f"(report.max_per_topic): {', '.join(missing)}")
+    if unused := sorted(limited - used):
+        raise ConfigError(f"config/config.yaml has a limit (report.max_per_topic) for a topic that no rule in "
+                          f"config/rules.yaml has: {', '.join(unused)}")
 
 
 def load_llm_settings() -> LlmSettings | None:

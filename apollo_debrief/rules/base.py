@@ -155,6 +155,7 @@ class RuleBase(RulePart):
     section: Section | Literal["by_days"]
     span_policy: SpanPolicy | None = None  # only with section: by_days (default: majority)
     importance: int = Field(ge=1, le=5)
+    topic: str | None = Field(default=None, min_length=1)  # limited by report.max_per_topic in config.yaml
     # Optional, only for kinds about days: used instead of `template` when actions that do not count as
     # a decision fall on the fact's days, so the sentence can mention them. Without it they are not mentioned.
     template_with_non_decisions: str | None = Field(default=None, min_length=1)

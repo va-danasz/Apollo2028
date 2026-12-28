@@ -10,7 +10,7 @@ from apollo_debrief.rules.kinds import RulesConfig
 
 def build_report(facts: SessionFacts, rules: RulesConfig, cfg: ReportConfig) -> Report:
     """Every section in report order; a section without facts has no statements."""
-    selected = select_facts(facts.facts, cfg.max_facts_per_section)
+    selected = select_facts(facts.facts, cfg.max_facts_per_section, cfg.max_per_topic)
     sections = [
         ReportSection(section=section,
                       statements=[Statement(text=verbalize(f, rules.rules[f.rule_id]), fact=f) for f in chosen])

@@ -25,6 +25,9 @@ report:
   title: Debrief of the teams' actions
   max_facts_per_section: 3   # at most one per team in each section; teams not in the report yet go first, then the most
                              # important facts
+  max_per_topic:             # at most this many facts about a topic in each section (`topic` in rules.yaml; every topic
+                             # needs a limit). Only a team that would not be in the report at all may go over it.
+    quiet: 1                 # periods without decisions
   empty_section: There is nothing specific to report here.   # shown in a section without facts
   # Questions at the end of the report: open and neutral, no praise or criticism.
   questions:

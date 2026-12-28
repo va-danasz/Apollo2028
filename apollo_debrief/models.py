@@ -173,6 +173,7 @@ class Fact(BaseModel):
     days: tuple[int, int] | None = None  # first and last day it is about; None if it is not about days
     # When it happened: every phase the fact's days touch, in game order; empty if it is not about days.
     phases: tuple[PhaseName, ...] = ()
+    topic: str | None = None  # from the rule: what the fact is about (e.g. "quiet"), to limit how many there are
     importance: int  # from the rule (1-5)
     magnitude: float  # how strong the pattern is (e.g. days of a quiet period); for ordering only, never shown
     evidence: dict[str, int]  # display-ready (already rounded) numbers the sentence may contain

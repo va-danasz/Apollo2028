@@ -10,6 +10,8 @@
 #       span_policy: majority  # optional, only with by_days, for days in more than one phase:
 #                              # start | majority (default; a tie goes to the earlier phase) | end
 #       importance: 3          # 1-5; higher = more likely to be picked for the report
+#       topic: quiet           # optional: what the rule is about, if the report should not have too many facts about it;
+#                              # the limit is report.max_per_topic in config.yaml. Rules can share a topic.
 #       template: "..."        # the sentence; {team} and the kind's evidence can be used as placeholders
 #       template_with_non_decisions: "..."
 #                              # optional, only for kinds about days (first_decision, quiet_period, longest_quiet_period,
@@ -158,6 +160,7 @@ rules:
 
   long_quiet_period:
     kind: quiet_period
+    topic: quiet
     section: by_days
     importance: 3
     min_length_days: 40
@@ -175,6 +178,7 @@ rules:
 
   longest_quiet_period:   # the same days are never mentioned twice, so this replaces the fact of long_quiet_period
     kind: longest_quiet_period
+    topic: quiet
     section: by_days
     importance: 5
     min_length_days: 60
@@ -190,6 +194,7 @@ rules:
 
   quiet_end:
     kind: quiet_period
+    topic: quiet
     section: final
     importance: 3
     min_length_days: 30

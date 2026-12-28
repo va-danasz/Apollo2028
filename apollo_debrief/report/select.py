@@ -3,16 +3,25 @@
 from apollo_debrief.models import Fact, Section
 
 
-def select_facts(facts: list[Fact], max_per_section: int) -> dict[Section, list[Fact]]:
+def select_facts(facts: list[Fact], max_per_section: int,
+                 max_per_topic: dict[str, int] | None = None) -> dict[Section, list[Fact]]:
     """At most max_per_section facts for each section, at most one per team; every section is present.
 
-    Two rounds: first one fact for each team, so that as many teams as possible are in the report, then the
-    most important remaining facts. Facts must come in the order of SessionFacts (most important first), and
-    keep it. A fact about several teams is left out if any of them already has a fact in that section, and
-    the same thing is never said twice, not even in different sections (see _say_the_same). A fact about all teams names none, so it covers
-    no team and leaves every team free.
+    First one fact for each team, so that as many teams as possible are in the report, then the most important
+    remaining facts. Facts must come in the order of SessionFacts (most important first), and keep it.
+
+    max_per_topic: at most this many facts with a topic in each section. Only a team that would not be in the
+    report at all may go over it, if its section still has a free place.
+
+    A fact about several teams is left out if any of them already has a fact in that section, and the same thing
+    is never said twice, not even in different sections (see _say_the_same). A fact about all teams names none,
+    so it covers no team and leaves every team free.
     """
+    limits = max_per_topic or {}
     selected: dict[Section, list[Fact]] = {section: [] for section in Section}
+
+    def topic_is_full(fact: Fact) -> bool:
+        return fact.topic in limits and sum(f.topic == fact.topic for f in selected[fact.section]) >= limits[fact.topic]
 
     def add_if_free(fact: Fact) -> bool:
         chosen = selected[fact.section]
@@ -24,16 +33,18 @@ def select_facts(facts: list[Fact], max_per_section: int) -> dict[Section, list[
         return True
 
     covered: set[str] = set()
-    for team, candidates in _by_team_fewest_sections_first(facts):
-        if team in covered:  # by a fact about several teams
-            continue
-        for fact in candidates:
-            if add_if_free(fact):
-                covered.update(fact.teams)
-                break
+    for over_limit in (False, True):
+        for team, candidates in _by_team_fewest_sections_first(facts):
+            if team in covered:  # maybe by a fact about several teams
+                continue
+            for fact in candidates:
+                if (over_limit or not topic_is_full(fact)) and add_if_free(fact):
+                    covered.update(fact.teams)
+                    break
 
     for fact in facts:
-        add_if_free(fact)
+        if not topic_is_full(fact):
+            add_if_free(fact)
     return {section: sorted(chosen, key=facts.index) for section, chosen in selected.items()}
 
 

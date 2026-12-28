@@ -101,6 +101,7 @@ def _fact(rule_id: str, rule, finding: Finding, features: SessionFeatures, catal
         all_teams=not finding.teams,
         days=finding.days,
         phases=phases_of(finding.days, features.phases) if has_days else (),
+        topic=rule.topic,
         importance=rule.importance_of(finding),
         magnitude=finding.magnitude,
         evidence=evidence,

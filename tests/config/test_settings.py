@@ -10,12 +10,13 @@ from apollo_debrief.settings import (
     files_hash,
     load_action_catalog,
     load_config,
+    load_configs,
     load_rules,
     load_schema_map,
     load_yaml,
 )
-
 from apollo_debrief.validation.validate import check_text
+from builders import make_config, make_rules, rule
 
 
 @pytest.fixture
@@ -221,3 +222,21 @@ def test_files_hash_sees_where_a_file_ends(tmp_path):
         path.write_text(text, encoding="utf-8")
     assert files_hash(a, b) != files_hash(c, d)
     assert files_hash(a).startswith("sha256:")
+
+
+# --- topics: rules.yaml and config.yaml together -----------------------------------------------------
+
+@pytest.mark.parametrize("topic, limits, problem", [
+    ("quiet", {"quiet": 1}, None),
+    (None, {}, None),
+    ("qiuet", {"quiet": 1}, "without a limit.*qiuet"),
+    (None, {"quiet": 1}, "no rule.*quiet"),
+])
+def test_topics_and_limits_must_match(monkeypatch, topic, limits, problem):
+    monkeypatch.setattr(settings, "load_config", lambda: make_config(max_per_topic=limits))
+    monkeypatch.setattr(settings, "load_rules", lambda: make_rules(r=rule(topic=topic)))
+    if problem is None:
+        assert load_configs().config.report.max_per_topic == limits
+    else:
+        with pytest.raises(ConfigError, match=problem):
+            load_configs()

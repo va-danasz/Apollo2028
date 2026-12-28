@@ -59,6 +59,7 @@ class QuestionsConfig(_Strict):
 class ReportConfig(_Strict):
     title: str = Field(min_length=1)
     max_facts_per_section: int = Field(ge=1)
+    max_per_topic: dict[str, Annotated[int, Field(ge=1)]] = {}  # topic of a rule -> facts per section
     empty_section: str = Field(min_length=1)  # the sentence for a section without facts
     questions: QuestionsConfig
 
