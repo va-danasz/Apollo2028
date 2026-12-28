@@ -212,6 +212,8 @@ def rule(kind="quiet_period", **settings) -> dict:
         "category_outlier": {"section": "compare", "min_difference": 15, "min_count": 1,
                              "template": "{team}: {category} {share}"},
         "all_started": {"section": "opening", "max_fraction": 0.15, "template": "{team_count}: {latest_first_day}"},
+        "decision_range": {"section": "compare", "template": "{team_count} teams: {fewest}-{most}",
+                           "template_same_number": "{team_count} teams: {most}"},
         "top_category": {"section": "compare", "template": "{team_count} teams: {category} {share}"},
     }[kind]
     return {"kind": kind, "importance": 3, **defaults, **settings}

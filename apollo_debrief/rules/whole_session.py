@@ -54,3 +54,27 @@ class TopCategoryRule(WholeSessionRule):
         return [Finding(teams=(), magnitude=0, params={"category": catalog.category_label(top)},
                         evidence={"team_count": len(features.teams), "category_decisions": counts[top],
                                   "decisions": decisions, "share": round_half_up(100 * counts[top] / decisions)})]
+
+
+class DecisionRangeRule(WholeSessionRule):
+    """The fewest and the most decisions of a team, without saying which teams these are.
+
+    Nothing if a team stopped early (its count cannot be compared) or made no decisions (see no_decisions).
+    """
+    kind: Literal["decision_range"]
+    template_same_number: str = Field(min_length=1)  # used instead of template if every team made as many decisions
+
+    EVIDENCE_KEYS = frozenset({"team_count", "fewest", "most"})
+    TEXTS = ("template", "template_same_number", "question")
+    NEEDS_GAME_LENGTH = True  # to know which teams played the whole game
+
+    def template_for(self, evidence: dict[str, int]) -> str:
+        return self.template_same_number if evidence["fewest"] == evidence["most"] else self.template
+
+    def evaluate(self, features: SessionFeatures, catalog: ActionCatalog) -> list[Finding]:
+        teams = features.teams
+        if len(teams) < self.MIN_TEAMS or not all(t.decisions and t.played_to_the_end for t in teams):
+            return []
+        counts = [t.decisions for t in teams]
+        return [Finding(teams=(), evidence={"team_count": len(teams), "fewest": min(counts), "most": max(counts)},
+                        magnitude=0)]

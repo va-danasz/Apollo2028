@@ -81,6 +81,11 @@
 #                   About all teams together (at least 3): no {team}, no group.
 #                   evidence: team_count, category_decisions, decisions, share (in %)
 #                   also: {category}, the category's label
+#   decision_range  the fewest and the most decisions made by a team, without saying which teams these are.
+#                   About all teams together (at least 3): no {team}, no group. Only if every team played the
+#                   whole game and made a decision.
+#                   settings: template_same_number: the sentence if every team made the same number of decisions
+#                   evidence: team_count, fewest, most
 #
 # Groups: when a rule finds the same pattern for several teams, `group` makes one more fact, about all of them.
 # The report uses either the group or its single facts, never both. Its sentence has the common numbers only.
@@ -309,3 +314,12 @@ rules:
     required_phrases:
       - [all, every, across, together, in total, combined]
       - [more than any other, most, largest, top]
+
+  decision_counts:
+    kind: decision_range
+    section: compare
+    importance: 2
+    template: "The {team_count} teams each made between {fewest} and {most} decisions."
+    template_same_number: "The {team_count} teams each made {most} decisions."
+    required_phrases:
+      - [each, per team, every team, every one, apiece]   # otherwise it could mean all teams together

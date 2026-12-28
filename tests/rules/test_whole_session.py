@@ -1,4 +1,4 @@
-"""The rule kinds about all teams together: all_started and top_category."""
+"""The rule kinds about all teams together: all_started, top_category and decision_range."""
 
 import pytest
 from pydantic import ValidationError
@@ -44,6 +44,34 @@ def test_top_category_leaves_out_non_decisions():
     a = team("A", *(action(d, "unlock_hr_charts") for d in range(1, 6)), action(9))
     f, = facts(a, team("B"), team("C"), r=rule("top_category")).facts
     assert (f.params["category"], f.evidence["decisions"]) == ("Staffing", 1)
+
+
+@pytest.mark.parametrize("teams, fewest, most, text", [
+    ([mix("A", 1, 4), mix("B", 3, 0), mix("C", 2, 2)], 3, 5, "3 teams: 3-5"),
+    ([mix("A", 1, 1), mix("B", 2, 0), mix("C", 0, 2)], 2, 2, "3 teams: 2"),
+])
+def test_decision_range(teams, fewest, most, text):
+    rules = {"r": rule("decision_range")}
+    f, = facts(*teams, **rules).facts
+    assert (f.teams, f.all_teams, f.evidence) == ((), True, {"team_count": 3, "fewest": fewest, "most": most})
+    assert verbalize(f, make_rules(**rules).rules["r"]) == text
+
+
+@pytest.mark.parametrize("third", [
+    None,  # fewer than 3 teams
+    team("C"),  # no decisions
+    team("C", action(1, "unlock_hr_charts")),  # not a decision
+    mix("C", 1, 1, current_day=300),  # stopped early
+])
+def test_no_decision_range(third):
+    teams = [mix("A", 1, 2), mix("B", 2, 2)] + ([third] if third else [])
+    assert facts(*teams, r=rule("decision_range")).facts == []
+
+
+@pytest.mark.parametrize("bad", [{"template_same_number": ""}, {"template_same_number": "{team}"}])
+def test_invalid_decision_range_settings(bad):
+    with pytest.raises(ValidationError):
+        make_rules(r=rule("decision_range", **bad))
 
 
 def test_rules_about_all_teams_cannot_name_a_team():
