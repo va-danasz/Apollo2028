@@ -85,7 +85,7 @@ def make_config(opening_until=0.15, final_from=0.80, min_length_days=21, top_n=2
         "output_dir": "does_not_exist",
         "phases": {"opening_until": opening_until, "final_from": final_from},
         "gaps": {"min_length_days": min_length_days, "top_n": top_n},
-        "report": {"title": "Test report", "max_facts_per_section": max_facts_per_section,
+        "report": {"title": "Test report", "max_facts_per_section": {s: max_facts_per_section for s in Section},
                    "max_per_topic": max_per_topic or {},
                    "empty_section": "Nothing here.",
                    "questions": {"total": 3, "from_facts": from_facts, "general": list(general)}},

@@ -37,13 +37,26 @@ def test_gaps_minimum_values():
     GapsConfig(min_length_days=1, top_n=1)
 
 
-@pytest.mark.parametrize("bad", [{"max_facts_per_section": 0}, {"title": ""}, {"empty_section": ""}])
+ONE_EACH = {"opening": 1, "middle": 1, "final": 1, "compare": 1}
+
+
+@pytest.mark.parametrize("bad", [
+    {"max_facts_per_section": 1}, {"max_facts_per_section": {**ONE_EACH, "middle": 0}},
+    {"max_facts_per_section": {**ONE_EACH, "end": 1}}, {"title": ""}, {"empty_section": ""},
+])
 def test_report_invalid(bad):
-    valid = {"title": "T", "max_facts_per_section": 1, "empty_section": "E",
+    valid = {"title": "T", "max_facts_per_section": ONE_EACH, "empty_section": "E",
              "questions": {"total": 1, "from_facts": 0, "general": ["Q?"]}}
     ReportConfig.model_validate(valid)
     with pytest.raises(ValidationError):
         ReportConfig.model_validate({**valid, **bad})
+
+
+def test_every_section_needs_a_limit():
+    with pytest.raises(ValidationError, match="no limit for: final, compare"):
+        ReportConfig.model_validate({"title": "T", "max_facts_per_section": {"opening": 1, "middle": 1},
+                                     "empty_section": "E",
+                                     "questions": {"total": 1, "from_facts": 0, "general": ["Q?"]}})
 
 
 @pytest.mark.parametrize("bad, message", [

@@ -9,6 +9,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, SecretStr, StringConstraints, model_validator
 
+from apollo_debrief.models import Section
+
 OTHER_CATEGORY = "other"  # category of action types missing from actions.yaml
 OTHER_CATEGORY_LABEL = "Other"
 
@@ -58,10 +60,16 @@ class QuestionsConfig(_Strict):
 
 class ReportConfig(_Strict):
     title: str = Field(min_length=1)
-    max_facts_per_section: int = Field(ge=1)
+    max_facts_per_section: dict[Section, Annotated[int, Field(ge=1)]]
     max_per_topic: dict[str, Annotated[int, Field(ge=1)]] = {}  # topic of a rule -> facts per section
     empty_section: str = Field(min_length=1)  # the sentence for a section without facts
     questions: QuestionsConfig
+
+    @model_validator(mode="after")
+    def _every_section(self):
+        if missing := [s.value for s in Section if s not in self.max_facts_per_section]:
+            raise ValueError(f"max_facts_per_section has no limit for: {', '.join(missing)}")
+        return self
 
 
 class ValidationConfig(_Strict):

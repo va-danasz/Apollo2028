@@ -159,8 +159,8 @@ Maple (30 actions, first: day 1, last: day 340, reached day 364 of 364, end_reas
 ## Configuration
 - `config/config.yaml`: tunable settings: the default export path, the output folder, the phase boundaries (as fractions
   of the game length), which quiet periods `--features` shows, and the report's title, number of facts per
-  section and per topic, sentence for empty sections and general questions, the phrases the report may not use, and how the LLM is
-  asked (how much at once, temperature, seed, attempts, thinking, length and time limits).
+  section (separately for each) and per topic, sentence for empty sections and general questions, the phrases the
+  report may not use, and how the LLM is asked (how much at once, temperature, seed, attempts, thinking, length and time limits).
 - `config/schema_map.yaml`: where each field is found in the export (session metadata, team name,
   game length, last day reached, end reason, actions).
 - `config/actions.yaml`: the category and readable name of each action type, and what a team did in a sentence

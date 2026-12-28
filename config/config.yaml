@@ -23,11 +23,17 @@ gaps:                   # (the report uses the thresholds in rules.yaml)
 # The debrief report.
 report:
   title: Debrief of the teams' actions
-  max_facts_per_section: 3   # at most one per team in each section; teams not in the report yet go first, then the most
-                             # important facts
+  max_facts_per_section:     # upper limits: a section without enough facts stays shorter. A team is in at most
+                             # one fact of a section, or in two if one of them is about several teams. Teams not in the
+                             # report yet go first, then the most important facts.
+    opening: 4
+    middle: 4
+    final: 5
+    compare: 5               # similar teams and outliers
   max_per_topic:             # at most this many facts about a topic in each section (`topic` in rules.yaml; every topic
                              # needs a limit). Only a team that would not be in the report at all may go over it.
     quiet: 1                 # periods without decisions
+    repeats: 2               # the same action several times
   empty_section: There is nothing specific to report here.   # shown in a section without facts
   # Questions at the end of the report: open and neutral, no praise or criticism.
   questions:

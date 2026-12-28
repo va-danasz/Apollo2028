@@ -3,20 +3,21 @@
 from apollo_debrief.models import Fact, Section
 
 
-def select_facts(facts: list[Fact], max_per_section: int,
+def select_facts(facts: list[Fact], max_per_section: dict[Section, int],
                  max_per_topic: dict[str, int] | None = None) -> dict[Section, list[Fact]]:
-    """At most max_per_section facts for each section, at most one per team; every section is present.
+    """At most max_per_section facts for each section; every section is present in the result.
 
     First one fact for each team, so that as many teams as possible are in the report, then the most important
-    remaining facts. Facts must come in the order of SessionFacts (most important first), and keep it.
+    remaining facts. Facts must come in the order of SessionFacts (most important first), and keep it, but in
+    each section the facts about all teams come first, as an introduction.
 
     max_per_topic: at most this many facts with a topic in each section. These places are kept for the topic's
     most important facts, so that a less important one does not take them only because its team is covered first.
     Only a team that would not be in the report at all may go over the limit, if its section still has a free place.
 
-    A fact about several teams is left out if any of them already has a fact in that section, and the same thing
-    is never said twice, not even in different sections (see _say_the_same). A fact about all teams names none,
-    so it covers no team and leaves every team free.
+    A team is in at most one fact of a section, or in two if at least one of them is about several teams
+    (see _has_room_for). The same thing is never said twice, not even in different sections (see _say_the_same).
+    A fact about all teams names none, so it covers no team and leaves every team free.
     """
     limits = max_per_topic or {}
     selected: dict[Section, list[Fact]] = {section: [] for section in Section}
@@ -32,7 +33,9 @@ def select_facts(facts: list[Fact], max_per_section: int,
 
     def add_if_free(fact: Fact) -> bool:
         chosen = selected[fact.section]
-        if len(chosen) >= max_per_section or any(not set(f.teams).isdisjoint(fact.teams) for f in chosen):
+        if fact in chosen or len(chosen) >= max_per_section[fact.section]:
+            return False
+        if not all(_has_room_for(team, fact, chosen) for team in fact.teams):
             return False
         if any(_say_the_same(f, fact) for others in selected.values() for f in others):
             return False
@@ -52,7 +55,14 @@ def select_facts(facts: list[Fact], max_per_section: int,
     for fact in facts:
         if not topic_is_full(fact):
             add_if_free(fact)
-    return {section: sorted(chosen, key=facts.index) for section, chosen in selected.items()}
+    return {section: sorted(chosen, key=lambda f: (not f.all_teams, facts.index(f)))
+            for section, chosen in selected.items()}
+
+
+def _has_room_for(team: str, fact: Fact, chosen: list[Fact]) -> bool:
+    """Whether the team can be in this fact too, next to the facts chosen for the section."""
+    others = [f for f in chosen if team in f.teams]
+    return not others or (len(others) == 1 and (len(fact.teams) > 1 or len(others[0].teams) > 1))
 
 
 def _say_the_same(a: Fact, b: Fact) -> bool:

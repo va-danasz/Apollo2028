@@ -257,6 +257,7 @@ rules:
     kind: repeated_action
     section: by_days
     importance: 4         # before the quiet periods, like busy_period
+    topic: repeats
     min_count:            # the middle game is much longer than the other two
       opening: 3
       middle: 4
@@ -297,7 +298,8 @@ rules:
     importance: 3
     min_difference: 15
     min_count: 3
-    template: "{team} used {share}% of its decisions on {category} ({category_decisions} of {decisions}). For the other teams, the typical share was {others_share}%."
+    # One sentence: the LLM sometimes swapped two, so that the other teams came before the team itself.
+    template: "{team} used {share}% of its decisions on {category} ({category_decisions} of {decisions}), compared with a typical share of {others_share}% for the other teams."
     question: "What was {team} aiming for with its decisions on {category}?"
     required_phrases:
       - [typical, typically]   # not average, usual or normal: these mean something else
@@ -306,7 +308,7 @@ rules:
       - [each, both, every one, all, apiece]
     group:
       importance: 4
-      template: "{teams} each used at least {min_share}% of their decisions on {category}. For the other teams, the typical share was {others_share}%."
+      template: "{teams} each used at least {min_share}% of their decisions on {category}, compared with a typical share of {others_share}% for the other teams."
       question: "What were {teams} aiming for with their decisions on {category}?"
 
   similar_mix:
